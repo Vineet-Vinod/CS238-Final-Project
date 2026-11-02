@@ -1,0 +1,171 @@
+{
+  "track": "silverstone",
+  "policy": "qualifying.ffline",
+  "format_version": 3,
+  "date_utc": "2026-10-21",
+  "physics_hz": 120,
+  "protocol": "Standing start just beyond start/finish; full outlap, pushlap and inlap; all three clean; only pushlap time scores.",
+  "initialization": "Track geometry, white-line boundaries, minimum curvature and read-only game surface queries; no human driving data.",
+  "training": {
+    "method": "hillclimb",
+    "seed": 808,
+    "evaluations": 1565,
+    "wall_seconds": 2695.6418996,
+    "peak_resident_kib": 8868,
+    "mutation_scale": 0.10000000149,
+    "source_revision": "b27acc9",
+    "initial_policy_sha256": "9c75079029e0e3f3988ef5f4e9c4c9fbb812ade9be310fc808a53e09efd35eac"
+  },
+  "native_result": {
+    "valid": true,
+    "outlap_seconds": 86.831335662,
+    "pushlap_seconds": 81.503254252,
+    "inlap_seconds": 81.5142475507,
+    "reference_seconds": 84.8,
+    "pushlap_delta_seconds": -3.29674574803,
+    "simulated_seconds": 249.850013031,
+    "distance_metres": 17672.9589844,
+    "completed_laps": 3,
+    "maximum_tracking_error_metres": 5.54845666885,
+    "failure_station_metres": 0,
+    "failure": ""
+  },
+  "unreal_live_result": {
+    "valid": true,
+    "completed_laps": 3,
+    "outlap_seconds": 86.831335662,
+    "pushlap_seconds": 81.503254252,
+    "inlap_seconds": 81.514247551
+  },
+  "policy_sha256": "7e16bd8587c0789cc06ceb5e600d555c619a61e87843b6d0d52af5097031725d",
+  "runtime_data_sha256": {
+    "drive_surface.bin": "43bc96e9eaea827ce6d0e53050f6a5055e89f15b5b19954221d68afe081efdea",
+    "national_surface.bin": "cbb985f6fe739929f2fbdb84b51cd445a01089260a3ed0eebf895692c2671093",
+    "pit_barriers.bin": "4de80a910d9f1a0b6bfdf1ecdfb2c441302942ccd5409c2b127f70d82f640226",
+    "pit_lane.bin": "62c4fed527f72846e734948b5d1bf2ae814b70c36bb8d4d6dac2dd6df08a2a71",
+    "track_limits.bin": "2fb1f85d8ca62d58db1d2f2ed754ff4dd016bf81c2a63b54dcc6adc782abcf21"
+  },
+  "source_sha256": {
+    "src/arcade_vehicle.cpp": "e4ee0bf8b70b2345e2fc60f14c294ff48fd5073e1b6d6bc78c3993dee25cd4bf",
+    "src/arcade_vehicle.hpp": "afeab960213839a683c65fe148702ff107bd2884f10986f9ec50f3708f7b80de",
+    "src/track_catalog.cpp": "07daaf6b57546fb894b120ba79f32921ea91dbbacdb0da0ea04cde4208b04795",
+    "src/silverstone_chapel_barriers.cpp": "959bd5d01f63587c90f3a36d7939a3dfc73bada9e3352682790e338310666ec1",
+    "src/track_data/silverstone_rebuild_barriers.inc": "558033f42ba5bdc7cfc69fcd77f807dc4bb21ee5815e094d16c04b02706fa3f0",
+    "src/track_data/silverstone_boundaries.inc": "90167770f6b806605f907aefe9101c9c882ae610ec2e846090f84c83e7f8cf2b",
+    "src/track_data/silverstone_ground.inc": "581d647de65a17d7b5918de1178b945427472e178e7cc57fc1d2a7f5e5337dba",
+    "unreal/FormulaForge/Source/FormulaForge/FFSimulation.cpp": "43e2c831b4ce004ae6e4320e53c7305daa093da2030e2bd54b19238d99a1a259",
+    "unreal/FormulaForge/Source/FormulaForge/FFSimulation.hpp": "bd43c9c93d709dfecbf10148eeacd1ee265ab1c23f6b9087a2fcb4d39e665af1",
+    "unreal/FormulaForge/Source/FormulaForge/FFTrackLimits.cpp": "507d2d248a420ce416c783fcba837c6ff0c5cdccaba04283b35eba391bb8c86c",
+    "unreal/FormulaForge/Source/FormulaForge/FFPitLane.cpp": "9c6dbf0e06a88becec2f4be74c411811af4fd2cc39972e8b369af9a726c470fb",
+    "unreal/FormulaForge/Source/FormulaForge/FFDriveSurface.cpp": "f170af3b02c1863b9ffad87c04b82fca904fa178693510d62183c7b5ed3fbd86",
+    "unreal/FormulaForge/Source/FormulaForge/FFRacingLine.cpp": "06e39e2c9b12563c99b86fed5c217c8faf920a54fdefbe11f065591a37891208",
+    "unreal/FormulaForge/Source/FormulaForge/FFRacingStint.cpp": "84631dd2ad9a2f72026323295a0af3526be10d2f88e805901559f9e076cbd55f",
+    "src/core_math.hpp": "cc3a6c708cef1f4faf9fad606e2735d39dba629a67a7f76e747bfa33868bafb1",
+    "src/authored_circuit_sampling.hpp": "220e02395c5a700df996e9c16ce27ef9c63d4beb0c84d26d23a3ee571e947d7a",
+    "src/authored_track_collision.hpp": "2e3a0f71abe68bc11f6857df45fdbc863fc21ed54162bef794da25704a9e7e7f",
+    "src/authored_circuit_ground.hpp": "f237706fdf4f2bc18e7673835196e713c134999ad83ee8325d03deaf22eb450b",
+    "src/track_catalog.hpp": "aa058fcc7bbc9ee0c27246cadac5baa6937db2cc195a46bb0ad64b52cf2c7fc3",
+    "src/track_types.hpp": "e2c19b59fb0da78d43cac7eba9b277d7957fabf3373738b6d28772de830b052b",
+    "unreal/FormulaForge/Source/FormulaForge/FFRacingLine.hpp": "b2ce9ebcf23c1fd773c7975635c2aad9d37c93ffc60eb02daa585f03d014ef02",
+    "unreal/FormulaForge/Source/FormulaForge/FFRacingStint.hpp": "aa050b7af9708ccc1f2aa16ca354c9929aed537efd723b91441c1ca502237fa7",
+    "unreal/FormulaForge/Source/FormulaForge/FFTrackLimits.hpp": "eceac530eeb76f3d894293985beed824fec627b9a03774c5f14af05dede2bdde",
+    "unreal/FormulaForge/Source/FormulaForge/FFPitLane.hpp": "266f46249459b2d765eaac25fbca1ed3f9e55cff25a24c8c93baa9215d336f58",
+    "unreal/FormulaForge/Source/FormulaForge/FFDriveSurface.hpp": "ab84b9d4c756981dfb6cc7b4be0f912873d0600fde6f120133af7612a7b803c7",
+    "unreal/FormulaForge/Source/FormulaForge/FFGame.cpp": "59e59b2070b5465c19e19bde1d3cda249a1d353708d18ad730d17c84d27c4829",
+    "unreal/FormulaForge/Source/FormulaForge/FFGame.h": "7b5eb3d2a26ec6fb98bfd0e90ba820e58940029e4759eb3b630336d9974b8644"
+  },
+  "optimality": "Best found policy. No claim of global optimality. Human reference is approximately 84.8 seconds.",
+  "validation": {
+    "native_racing_tests": "passed",
+    "python_tests": 275,
+    "mypy": "passed",
+    "ruff": "passed",
+    "configured_native_audits": "passed",
+    "unreal_normal_frame_loop": "passed",
+    "optional_national_road_paths": "not present; optional smoothness check skipped",
+    "source_revision": "b27acc9"
+  },
+  "unreal_live_checks": [
+    {
+      "valid": true,
+      "completed_laps": 3,
+      "outlap_seconds": 86.831335662,
+      "pushlap_seconds": 81.503254252,
+      "inlap_seconds": 81.514247551,
+      "presentation_fps": 120,
+      "log_sha256": "5671af2f35d99c247c438faa8be5603b8b598bcb18f0e034b9bf8d136d7f5104"
+    },
+    {
+      "valid": true,
+      "completed_laps": 3,
+      "outlap_seconds": 86.831335662,
+      "pushlap_seconds": 81.503254252,
+      "inlap_seconds": 81.514247551,
+      "presentation_fps": 30,
+      "log_sha256": "0cc5f65afbd8e094b68647ce13d3c3f58e416a2dceee79ad1c5d392073b9481e"
+    }
+  ],
+  "controller_refinement": "Full throttle on nearly straight, flat terminal-speed sections. Vehicle tuning and physics equations are unchanged.",
+  "training_lineage": [
+    {
+      "method": "hillclimb",
+      "seed": 101,
+      "evaluations": 300,
+      "policy_sha256": "10c56247cf6f3b95455ff0210159459199ca28b5587f297a9c51ee6d3601160c",
+      "source_revision": "7f2c3b6",
+      "note": "Geometry-generated seed, followed by the terminal-throttle controller refinement before warm starting seed 404."
+    },
+    {
+      "method": "hillclimb",
+      "seed": 404,
+      "evaluations": 11410,
+      "wall_seconds": 14401.2008607,
+      "peak_resident_kib": 8520,
+      "source_revision": "43c54c3",
+      "policy_sha256": "ca66ad4bb7e0728e95b0ba8b8e0b69352b50516a38e3d4e69b2beba051267cc4"
+    },
+    {
+      "method": "genetic",
+      "seed": 505,
+      "evaluations": 2663,
+      "wall_seconds": 3600.14924904,
+      "peak_resident_kib": 8836,
+      "source_revision": "5450be7",
+      "policy_sha256": "36d0325e2c97ad36be03bbaaea74310715def7ce73733f98ac39a2d2c6b03ad9",
+      "initial_prediction_seconds": 0.16
+    },
+    {
+      "method": "hillclimb",
+      "seed": 606,
+      "evaluations": 500,
+      "wall_seconds": 758.172736077,
+      "peak_resident_kib": 12392,
+      "mutation_scale": 0.34999999404,
+      "source_revision": "b27acc9",
+      "policy_sha256": "1cb1e71ae7203e2d96efd93c01073be3677e001b289e68c77576fe084378d740"
+    },
+    {
+      "method": "hillclimb",
+      "seed": 707,
+      "evaluations": 2991,
+      "wall_seconds": 4490.74229387,
+      "peak_resident_kib": 8740,
+      "mutation_scale": 0.34999999404,
+      "source_revision": "b27acc9",
+      "policy_sha256": "9c75079029e0e3f3988ef5f4e9c4c9fbb812ade9be310fc808a53e09efd35eac",
+      "stop_reason": "Continued with smaller mutations after the best time plateaued"
+    }
+  ],
+  "resource_observations": {
+    "estimated_machine_peak_bytes": 7389171712,
+    "final_training_peak_resident_kib": 8868,
+    "maximum_recorded_training_process_peak_kib": 12392,
+    "training_swaps": 0
+  },
+  "trainer_source_sha256": {
+    "tools/racing/FFOfflineTrainer.cpp": "3d5b46672ba876a8dff7e82e5d4946326f3975fd67158582f98a5c9a51fd4c6d",
+    "tools/racing/FFOfflineTrainer.hpp": "0270f5d2c4eb4f35c3e5e761613c95f06d9de100b5d483882824a37625ee9761",
+    "tools/racing/main.cpp": "fa8eb5433545493dbb52a6c3fceecd8e281ce744078cfce6d865e6c504db469a",
+    "Makefile": "6ee76439fa243bec5b97330279feb77ce2939dbda81c5233e54631c5caeb8534"
+  }
+}

@@ -7,6 +7,8 @@
 #include "FFSimulation.hpp"
 #include "FFCameraMotion.hpp"
 #include "FFDrivingAudit.h"
+#include "FFRacingLine.hpp"
+#include "FFRacingStint.hpp"
 #include "FFGame.generated.h"
 
 class UCameraComponent;
@@ -30,6 +32,7 @@ public:
     bool SceneReady = false;
 private:
     void ResetTrial();
+    void FinishRacingStint();
     void ToggleCamera();
     void ToggleAutomatic();
     void TogglePause();
@@ -67,6 +70,10 @@ private:
     bool QuitAfterCapture = false;
     FFCameraMotion CameraMotion;
     TUniquePtr<FFDrivingAudit> InputAudit;
+    FFRacingLine RacingLine;
+    FFRacingStint RacingStint;
+    bool RacingDrive = false;
+    bool RacingLiveAudit = false;
 };
 
 UCLASS()

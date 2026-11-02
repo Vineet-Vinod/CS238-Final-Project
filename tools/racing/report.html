@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Silverstone qualifying driver</title>
+<style>
+:root{color-scheme:dark;--bg:#09090b;--panel:#111113;--text:#f4f4f5;--muted:#a1a1aa;--border:#29292d;--green:#4ade80;--orange:#f97316;--blue:#60a5fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,sans-serif}main{max-width:1280px;margin:0 auto;padding:40px 28px 60px}h1{font-size:36px;line-height:1.15;letter-spacing:-1px;margin:6px 0 12px}h2{font-size:18px;margin:0 0 14px}p{color:var(--muted);margin:8px 0 18px}.eyebrow,.mono,button,input,td,.value{font-family:Consolas,"Liberation Mono",monospace}.eyebrow{font-size:12px;letter-spacing:1.5px;color:var(--green)}.header{display:flex;justify-content:space-between;gap:20px;align-items:start}.badge{white-space:nowrap;border:1px solid #24452d;border-radius:20px;padding:6px 12px;color:var(--green);font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.card,.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}.label{color:var(--muted);font-size:12px}.value{font-size:27px;margin-top:8px;letter-spacing:-1px}.sub{font-size:12px;color:var(--muted);margin-top:5px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:16px}.panel{min-width:0}.map{height:570px;width:100%;display:block}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}.legend span:before{content:"";display:inline-block;width:15px;height:2px;margin:0 6px 3px 0;background:var(--green)}.legend .planned:before{background:var(--orange)}.legend .road:before{background:#71717a}.legend .speed:before{background:var(--blue)}.controls{display:flex;align-items:center;gap:8px;margin:20px 0 12px}button{background:#17171a;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:7px 11px;cursor:pointer}button:hover,button:focus-visible{border-color:#71717a}button.active{border-color:var(--green);color:var(--green)}input[type=range]{width:100%;accent-color:var(--green)}.sample{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin:8px 0 18px}.readouts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}.readout{border-bottom:1px solid var(--border);padding-bottom:9px}.readout strong{display:block;font:21px Consolas,"Liberation Mono",monospace;margin-top:3px}.bar{height:6px;background:#29292d;border-radius:3px;margin:6px 0 14px;overflow:hidden}.bar div{height:100%;width:0;background:var(--green)}.bar.brake div{background:var(--orange)}.speed-chart{width:100%;height:230px;display:block;margin:8px 0}.caption{font-size:12px;color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:normal}th,td{padding:9px 8px;border-bottom:1px solid var(--border)}td:not(:first-child),th:not(:first-child){text-align:right}.full{margin-top:16px}.notes{max-width:900px;font-size:13px}.error{color:#fb7185}.axis{fill:var(--muted);font:11px Consolas,monospace}a{color:var(--blue)}@media(max-width:850px){.cards{grid-template-columns:1fr 1fr}.layout{grid-template-columns:1fr}.map{height:500px}main{padding:24px 16px}h1{font-size:29px}.header{display:block}.badge{display:inline-block;margin-top:8px}}
+</style>
+</head>
+<body><main>
+<div class="header"><div><div class="eyebrow">FORMULA FORGE / OFFLINE QUALIFYING</div><h1>Silverstone qualifying line</h1><p>Generated from track geometry and refined by driving the game's physics.</p></div><span class="badge">{{STATUS}}</span></div>
+<div class="cards"><div class="card"><div class="label">Valid pushlap</div><div class="value">{{PUSHLAP}}</div><div class="sub">Game timer, ordered gates</div></div><div class="card"><div class="label">User reference</div><div class="value">~1:24.800</div><div class="sub">Approximate time supplied by Dark</div></div><div class="card"><div class="label">Difference</div><div class="value">{{DELTA}}</div><div class="sub">Pushlap against the user reference</div></div><div class="card"><div class="label">Physics</div><div class="value">120 Hz</div><div class="sub">Telemetry sampled at 30 Hz</div></div></div>
+<div class="layout"><section class="panel"><h2>Reference line and driven line</h2><div class="legend"><span class="planned">Planned reference</span><span>Driven lap</span><span class="road">White-line boundaries</span></div><svg id="map" class="map" role="img" aria-label="Silverstone circuit and racing lines"></svg><p class="caption">Track coordinates are in metres. Move the slider to inspect a sample on both plots.</p></section>
+<section class="panel"><h2>Inspect the stint</h2><div class="controls" id="lap-buttons"><button data-lap="0">Outlap</button><button data-lap="1" class="active">Pushlap</button><button data-lap="2">Inlap</button></div><input id="sample" type="range" min="0" max="0" value="0" aria-label="Telemetry sample"><div class="sample"><span id="sample-time" class="mono">Loading samples</span><span id="station" class="mono"></span></div><div class="readouts"><div class="readout"><span class="label">Speed</span><strong id="speed">-</strong></div><div class="readout"><span class="label">Target</span><strong id="target">-</strong></div><div class="readout"><span class="label">Gear</span><strong id="gear">-</strong></div><div class="readout"><span class="label">Tracking error</span><strong id="error">-</strong></div><div class="readout"><span class="label">Steering</span><strong id="steer">-</strong></div><div class="readout"><span class="label">Track state</span><strong id="validity">-</strong></div></div><div class="label">Throttle <span id="throttle-value"></span></div><div class="bar"><div id="throttle-bar"></div></div><div class="label">Brake <span id="brake-value"></span></div><div class="bar brake"><div id="brake-bar"></div></div><h2>Speed over the lap</h2><svg id="speed-chart" class="speed-chart" role="img" aria-label="Speed and target speed against track distance"></svg><div class="legend"><span class="speed">Actual speed</span><span class="planned">Target speed</span></div><p class="caption">Horizontal axis: distance, m. Vertical axis: speed, km/h, starting at zero.</p></section></div>
+<section class="panel full"><h2>Three-lap evaluation</h2><table><thead><tr><th>Lap</th><th>Time</th><th>Fitness</th></tr></thead><tbody><tr><td>Outlap</td><td>{{OUTLAP}}</td><td>Unscored</td></tr><tr><td>Pushlap</td><td id="push-table">See pushlap above</td><td>Scored if the stint is valid</td></tr><tr><td>Inlap</td><td>{{INLAP}}</td><td>Unscored</td></tr></tbody></table><p class="caption" id="result-note"></p></section>
+<section class="notes full"><p>The car starts from rest just beyond the timing line and drives three full laps. Every lap must stay valid. The driver sends steering and pedal inputs to the game simulation; the simulation calculates motion and shifts. The reference path is generated from geometry and painted track boundaries, without a human demonstration.</p><p>This is the best evaluated policy supplied to this report. A valid time establishes a measured result, not a proof of global optimality. Raw samples are in <a href="telemetry.csv">telemetry.csv</a>; exact lap measurements are in <a href="best.json">best.json</a>.</p><noscript><p>Enable JavaScript to inspect the interactive map and telemetry plots. The lap times and evaluation method above remain available.</p></noscript></section>
+<script type="application/json" id="result-data">{{RESULT}}</script>
+<script type="text/plain" id="model-data">{{MODEL}}</script>
+<script type="text/plain" id="telemetry-data">{{TELEMETRY}}</script>
+<script>
+'use strict';
+try {
+  const result = JSON.parse(document.getElementById('result-data').textContent);
+  const modelRows = document.getElementById('model-data').textContent.trim().split('\n');
+  const lapLength = Number(modelRows[0].trim().split(/\s+/)[3]);
+  const model = modelRows.slice(2).map(row => row.trim().split(/\s+/).map(Number));
+  const csv = document.getElementById('telemetry-data').textContent.trim().split('\n');
+  const columns = csv.shift().split(',');
+  const allFrames = csv.filter(Boolean).map(row => Object.fromEntries(row.split(',').map((value, index) => [columns[index], Number(value)])));
+  const map = document.getElementById('map');
+  const chart = document.getElementById('speed-chart');
+  const slider = document.getElementById('sample');
+  const ns = 'http://www.w3.org/2000/svg';
+  const create = (tag, attributes, parent) => {
+    const element = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
+    parent.appendChild(element);
+    return element;
+  };
+  const bounds = {minX: Math.min(...model.map(row => row[0])) - 50, maxX: Math.max(...model.map(row => row[0])) + 50,
+    minY: Math.min(...model.map(row => row[1])) - 50, maxY: Math.max(...model.map(row => row[1])) + 50};
+  map.setAttribute('viewBox', `${bounds.minX} ${bounds.minY} ${bounds.maxX-bounds.minX} ${bounds.maxY-bounds.minY}`);
+  const closed = points => points.concat([points[0]]).map(point => point.join(',')).join(' ');
+  const planned = model.map(row => [row[0]-row[3]*row[6],row[1]+row[2]*row[6]]);
+  const left = model.map(row => [row[0]-row[3]*(row[4]+1.3),row[1]+row[2]*(row[4]+1.3)]);
+  const right = model.map(row => [row[0]+row[3]*(row[5]+1.3),row[1]-row[2]*(row[5]+1.3)]);
+  const pathAttributes = {fill:'none','stroke-linejoin':'round','stroke-linecap':'round'};
+  for (const edge of [left,right]) create('polyline',{...pathAttributes,points:closed(edge),stroke:'#71717a','stroke-width':1.7},map);
+  create('polyline',{...pathAttributes,points:closed(planned),stroke:'#f97316','stroke-width':3.5},map);
+  const driven = create('polyline',{...pathAttributes,stroke:'#4ade80','stroke-width':3.5},map);
+  const marker = create('circle',{r:12,fill:'#f4f4f5',stroke:'#09090b','stroke-width':5},map);
+  chart.setAttribute('viewBox','0 0 480 230');
+  const chartX = station => 40+station/lapLength*425;
+  const chartY = speed => 192-speed/360*170;
+  for (const speed of [0,120,240,360]) {
+    create('line',{x1:40,y1:chartY(speed),x2:465,y2:chartY(speed),stroke:'#29292d'},chart);
+    const label = create('text',{x:33,y:chartY(speed)+4,'text-anchor':'end',class:'axis'},chart); label.textContent=String(speed);
+  }
+  for (const station of [0,2000,4000,lapLength]) {
+    const label=create('text',{x:chartX(station),y:215,'text-anchor':'middle',class:'axis'},chart);label.textContent=String(station);
+  }
+  const targetPath=create('polyline',{...pathAttributes,stroke:'#f97316','stroke-width':1.2,opacity:0.75},chart);
+  const speedPath=create('polyline',{...pathAttributes,stroke:'#60a5fa','stroke-width':1.7},chart);
+  const chartMarker=create('line',{x1:40,x2:40,y1:22,y2:192,stroke:'#f4f4f5','stroke-width':1},chart);
+  let frames=[];
+  let lap=1;
+  const chartStation = (frame, index) => index > 0 && frame.station_m < frames[index-1].station_m-lapLength*0.5
+    ? lapLength : frame.station_m;
+  const timeLabel = seconds => `${Math.floor(Math.max(0,seconds)/60)}:${(Math.max(0,seconds)%60).toFixed(3).padStart(6,'0')}`;
+  const update = () => {
+    const frame=frames[Number(slider.value)];
+    if (!frame) return;
+    marker.setAttribute('cx',frame.x_m);marker.setAttribute('cy',frame.y_m);
+    chartMarker.setAttribute('x1',chartX(chartStation(frame,Number(slider.value))));chartMarker.setAttribute('x2',chartX(chartStation(frame,Number(slider.value))));
+    const lapStart=lap===0?0:result.outlap_seconds+(lap===2?result.pushlap_seconds:0);
+    document.getElementById('sample-time').textContent=timeLabel(frame.time_s-lapStart);
+    document.getElementById('station').textContent=`${frame.station_m.toFixed(1)} m`;
+    for (const [id,value] of Object.entries({speed:`${frame.speed_kph.toFixed(1)} km/h`,target:`${frame.target_kph.toFixed(1)} km/h`,gear:frame.gear,
+      error:`${frame.tracking_error_m.toFixed(2)} m`,steer:frame.steer.toFixed(3),validity:frame.on_track&&!frame.contact&&!frame.lap_invalid?'Valid':'Invalid'})) document.getElementById(id).textContent=String(value);
+    for (const pedal of ['throttle','brake']) {document.getElementById(`${pedal}-bar`).style.width=`${frame[pedal]*100}%`;document.getElementById(`${pedal}-value`).textContent=`${Math.round(frame[pedal]*100)}%`;}
+  };
+  const selectLap = selected => {
+    lap=selected;frames=allFrames.filter(frame=>frame.lap===lap);slider.max=String(Math.max(0,frames.length-1));slider.value='0';
+    for (const button of document.querySelectorAll('[data-lap]')) button.classList.toggle('active',Number(button.dataset.lap)===lap);
+    driven.setAttribute('points',frames.map(frame=>`${frame.x_m},${frame.y_m}`).join(' '));
+    speedPath.setAttribute('points',frames.map((frame,index)=>`${chartX(chartStation(frame,index))},${chartY(frame.speed_kph)}`).join(' '));
+    targetPath.setAttribute('points',frames.map((frame,index)=>`${chartX(chartStation(frame,index))},${chartY(frame.target_kph)}`).join(' '));update();
+  };
+  slider.addEventListener('input',update);
+  for (const button of document.querySelectorAll('[data-lap]')) button.addEventListener('click',()=>selectLap(Number(button.dataset.lap)));
+  document.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();slider.value=String(Math.max(0,Math.min(Number(slider.max),Number(slider.value)+(event.key==='ArrowRight'?1:-1))));update();}});
+  document.getElementById('push-table').textContent=result.valid?timeLabel(result.pushlap_seconds):'Invalid';
+  document.getElementById('result-note').textContent=result.valid?'All three laps passed track limits, barrier and progress checks. Only the pushlap contributes to fitness.':`The simulation rejected this stint: ${result.failure}, at ${result.failure_station_metres.toFixed(1)} m.`;
+  selectLap(allFrames.some(frame=>frame.lap===1)?1:0);
+} catch (error) {
+  document.getElementById('sample-time').textContent=`Could not read report telemetry: ${String(error)}`;
+  document.getElementById('sample-time').classList.add('error');
+}
+</script>
+</main></body></html>

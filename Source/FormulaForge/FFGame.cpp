@@ -1,6 +1,7 @@
 #include "FFGame.h"
 #include "FFPresentation.h"
 #include "FFBodySupport.hpp"
+#include <sstream>
 
 
 #include "Camera/CameraComponent.h"
@@ -120,6 +121,37 @@ void AFormulaTrialPawn::BeginPlay() {
         UE_LOG(LogTemp, Display, TEXT("Loaded %llu pit-lane sections and %llu continuous barriers."),
             static_cast<unsigned long long>(Simulation.pitLane.Sections().size()), static_cast<unsigned long long>(Simulation.Barriers().size()));
     }
+    FString racingPath;
+    const bool customLine = FParse::Value(FCommandLine::Get(), TEXT("FFRacingLine="), racingPath);
+    RacingDrive = customLine || FParse::Param(FCommandLine::Get(), TEXT("FFAI"));
+    RacingLiveAudit = FParse::Param(FCommandLine::Get(), TEXT("FFRacingLiveAudit"));
+    const bool racingAudit = FParse::Param(FCommandLine::Get(), TEXT("FFRacingAudit"));
+    if ((RacingLiveAudit || racingAudit) && !RacingDrive) {
+        UE_LOG(LogTemp, Error, TEXT("Racing audits require FFAI or FFRacingLine."));
+        FPlatformMisc::RequestExitWithStatus(false, 1);
+        return;
+    }
+    if (RacingDrive) {
+        if (!customLine) racingPath = FPaths::ProjectContentDir() / TEXT("AI/silverstone.ffline");
+        else if (FPaths::IsRelative(racingPath)) racingPath =
+            FPlatformMisc::GetEnvironmentVariable(TEXT("FF_REPO_ROOT")) / racingPath;
+        FString contents;
+        FFileHelper::LoadFileToString(contents, *racingPath);
+        std::istringstream input(TCHAR_TO_UTF8(*contents));
+        if (!RacingLine.Load(input) || !FFRacingLineMatchesTrack(RacingLine, Simulation)) {
+            UE_LOG(LogTemp, Error, TEXT("Missing or incompatible racing line: %s"), *racingPath);
+            FPlatformMisc::RequestExitWithStatus(false, 1);
+            return;
+        }
+        RacingLine.Rebuild(Simulation.tuning, 17.0f);
+        Automatic = true;
+        if (racingAudit) {
+            RacingStint.Reset(Simulation);
+            while (RacingStint.Step(Simulation, RacingLine, 1.0f)) {}
+            FinishRacingStint();
+            return;
+        }
+    }
     Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Car/Body.Body")));
     FullDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Driver/Driver.Driver"));
     CockpitDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Driver/DriverCockpit.DriverCockpit"));
@@ -152,9 +184,10 @@ void AFormulaTrialPawn::BeginPlay() {
             BodySupportEnvelope += BodySupports.Last();
         }
     }
-    float station = Simulation.trial.startStation + Simulation.lapLength - 20.0f;
+    float station = RacingDrive ? 0.01f : Simulation.trial.startStation + Simulation.lapLength - 20.0f;
     FParse::Value(FCommandLine::Get(), TEXT("FFStation="), station);
     Simulation.Reset(station);
+    if (RacingLiveAudit) RacingStint.Reset(Simulation);
     FParse::Value(FCommandLine::Get(), TEXT("FFCapture="), CapturePath);
     FParse::Value(FCommandLine::Get(), TEXT("FFCaptureDelay="), CaptureDelay);
     QuitAfterCapture = FParse::Param(FCommandLine::Get(), TEXT("FFQuitAfterCapture"));
@@ -178,6 +211,14 @@ void AFormulaTrialPawn::BeginPlay() {
         FPlatformMisc::RequestExitWithStatus(false, passed ? 0 : 1);
     }
     UpdateVisual(0.0f);
+}
+
+void AFormulaTrialPawn::FinishRacingStint() {
+    const auto& result = RacingStint.Result();
+    UE_LOG(LogTemp, Display, TEXT("RACING_STINT valid=%d outlap_s=%.9f pushlap_s=%.9f inlap_s=%.9f completed_laps=%d failure=%s"),
+        result.valid, result.lapSeconds[0], result.lapSeconds[1], result.lapSeconds[2],
+        result.completedLaps, UTF8_TO_TCHAR(result.failure.c_str()));
+    FPlatformMisc::RequestExitWithStatus(false, result.valid ? 0 : 1);
 }
 
 void AFormulaTrialPawn::SetupPlayerInputComponent(UInputComponent* input) {
@@ -205,7 +246,8 @@ void AFormulaTrialPawn::EndPlay(const EEndPlayReason::Type reason) {
 
 void AFormulaTrialPawn::ResetTrial() {
     Simulation.trial = FFTrialState{};
-    Simulation.Reset();
+    if (RacingLiveAudit) RacingStint.Reset(Simulation);
+    else Simulation.Reset(RacingDrive ? 0.01f : -1.0f);
     Accumulator = 0.0;
     PendingShifts = 0;
     CameraMotion.initialized = false;
@@ -218,7 +260,7 @@ void AFormulaTrialPawn::ToggleCamera() {
     CameraMotion.initialized = false;
 }
 
-void AFormulaTrialPawn::ToggleAutomatic() { Automatic = !Automatic; }
+void AFormulaTrialPawn::ToggleAutomatic() { if (!RacingDrive) Automatic = !Automatic; }
 
 void AFormulaTrialPawn::TogglePause() {
     Paused = !Paused;
@@ -268,12 +310,19 @@ void AFormulaTrialPawn::Tick(float deltaSeconds) {
         constexpr double fixedStep = 1.0 / 120.0;
         int32 steps = 0;
         while (Accumulator >= fixedStep && steps < 120) {
-            control.shiftUpPressed = PendingShifts > 0;
-            control.shiftDownPressed = PendingShifts < 0;
+            if (RacingDrive) control = RacingLine.Control(Simulation.vehicle, Simulation.tuning,
+                Simulation.Project(Simulation.vehicle.pos).station, 17.0f);
+            control.shiftUpPressed = !RacingDrive && PendingShifts > 0;
+            control.shiftDownPressed = !RacingDrive && PendingShifts < 0;
             if (PendingShifts != 0) PendingShifts += PendingShifts > 0 ? -1 : 1;
             Simulation.Step(control, fixedStep);
             Accumulator -= fixedStep;
             ++steps;
+            if (RacingLiveAudit && !RacingStint.Observe(Simulation, RacingLine, control, 1.0f)) {
+                Accumulator = 0.0;
+                FinishRacingStint();
+                break;
+            }
         }
         if (Accumulator >= fixedStep) {
             Accumulator = 0.0;
@@ -463,26 +512,6 @@ void AFormulaTrialPawn::CaptureFinished(int32 width, int32 height, const TArray<
         Simulation.vehicle.forwardSpeed / 17.0f * 3.6f, Presentation != nullptr ? Presentation->LoadedTiles() : 0, Simulation.barrierContact ? TEXT("true") : TEXT("false"));
     FFileHelper::SaveStringToFile(report, *(CapturePath + TEXT(".json")));
     Captured = true;
-}
-
-void AFormulaTrialHUD::DrawHUD() {
-    Super::DrawHUD();
-    const auto* pawn = Cast<AFormulaTrialPawn>(GetOwningPawn());
-    if (!Canvas || !pawn) return;
-    if (!pawn->SceneReady) {
-        DrawText(TEXT("Loading Silverstone..."), FLinearColor::White, 24, 24, nullptr, 1.5f);
-        return;
-    }
-    const auto& simulation = pawn->Simulation;
-    const FString telemetry = FString::Printf(TEXT("%.0f km/h   Gear %d (%s)   Lap %d   %.2f s%s%s"),
-        simulation.vehicle.forwardSpeed * 3.6f / 17.0f, simulation.vehicle.gear,
-        pawn->Automatic ? TEXT("AUTO") : TEXT("MANUAL"), simulation.trial.completedLaps + 1,
-        simulation.trial.seconds, simulation.trial.invalid ? TEXT("  Invalid lap") : TEXT(""),
-        pawn->Paused ? TEXT("  PAUSED") : TEXT(""));
-    DrawRect(FLinearColor(0, 0, 0, 0.65f), 16, 16, 760, 66);
-    DrawText(telemetry, FLinearColor::White, 24, 24, nullptr, 1.3f);
-    DrawText(TEXT("WASD drive | Q/E shift | M auto | C camera | R reset | P pause | Esc quit"),
-        FLinearColor::White, 24, 54);
 }
 
 AFormulaTrialGameMode::AFormulaTrialGameMode() {

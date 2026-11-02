@@ -1,8 +1,9 @@
 # CS238 Silverstone driving baseline
 
 A standalone Unreal project for the CS238 multi-agent racing work. Launch directly
-onto Silverstone in the existing Ferrari and drive unlimited laps. A small HUD
-shows speed, gear and lap timing. There are no map/car selectors, menus, results
+onto Silverstone in the existing Ferrari and drive unlimited laps. The driving HUD
+shows lap timing and validity, the circuit/pit minimap, speed, gear, RPM and applied
+pedal bars. There are no map/car selectors, menus, results
 screens or finite sessions.
 
 ## Install and run
@@ -109,6 +110,73 @@ on Windows, then open `FormulaForge.uproject` and press Play.
 If a helper reports that the package is missing, run `package` first. Build
 logs are under `build/unreal/logs/`; packaged output is under
 `build/unreal/package/Linux/`, `Windows/` or `Mac/`.
+
+## AI qualifying driver
+
+After `make package`, watch the saved Silverstone driver with the full driving HUD:
+
+```sh
+make run-ai
+make run-ai ARGS="-windowed"
+```
+
+The AI uses normal steering, throttle, brake and automatic gears at 120 physics
+steps per second. It starts at rest just beyond the line, drives a full outlap,
+and then continues flying laps indefinitely. Pause, reset and camera controls
+remain available. `make run` still starts human driving with manual gears.
+The HUD's energy/deployment indicator is static presentation, not an ERS model.
+
+The included `Content/AI/silverstone.ffline` is the original 1:21.503 qualifying
+policy. Its original training provenance is beside it. The port does not change
+vehicle physics, handling, shifting, camera or circuit assets.
+
+### Offline hill climbing on Linux
+
+Training uses the same renderer-independent C++ simulation as Unreal. No engine
+installation is needed for these commands; use a C++20 compiler, GNU Make,
+Bubblewrap and a systemd user session. The simulator data is included in
+`Content/Generated/Data`. No human lap is required to initialize a new line.
+
+```sh
+# Generate a line from track geometry and improve it for an hour.
+make train-ai ARGS="--seconds 3600 --seed 42 --output build/racing/search-01"
+
+# Continue from the included fast policy with smaller mutations.
+make train-ai ARGS="--line Content/AI/silverstone.ffline --mutation-scale 0.1 --seconds 3600 --output build/racing/refinement-01"
+
+# Evaluate the saved baseline and create an interactive telemetry report.
+make evaluate-ai ARGS="--report --output build/racing/verification-01"
+
+# Watch a trained policy in Unreal; quote this entire argument if its path has spaces.
+make run-ai ARGS="-windowed -FFRacingLine=build/racing/search-01/best.ffline"
+```
+
+Each evaluation starts from rest and requires a clean outlap, pushlap and inlap.
+Only the pushlap time scores. Track-limit violations, barrier contact, missed
+timing gates and pit speeding reject the candidate. Hill climbing randomly
+changes smooth sections of the line or speed profile, or controller settings,
+and retains strict improvements. There is no genetic algorithm in this port.
+
+Use a fresh output directory for every run. `initial.ffline`, `best.ffline`,
+`best.json`, `run.json` and `history.csv` retain the policy, score and search
+history. Evaluation with `--report` also saves `telemetry.csv` and `report.html`.
+`--evaluations N` bounds the candidate count; `--seconds N` bounds the search
+at candidate boundaries. A policy file is specific to this track and physics.
+
+Native training and compilation run one job at a time, capped at 1.5 GB RAM
+and one CPU with job swap disabled. The Linux guard also monitors whole-machine
+memory and free disk space. All outputs stay in this repo. Training on Windows
+and macOS has not been verified; their packaged game accepts `-FFAI` as a game
+argument and uses the staged default policy.
+
+For a deterministic packaged-game check that exits after the three-lap stint:
+
+```sh
+make run-ai ARGS="-FFRacingLiveAudit -nullrhi -UseFixedTimeStep -FPS=30"
+```
+
+`make check` includes the saved policy's clean stint and original lap time, the
+line/model/control tests, stint rejection/scoring tests, and driving/camera checks.
 
 ## Controls
 
