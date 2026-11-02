@@ -5,11 +5,6 @@ onto Silverstone in the existing Ferrari and drive unlimited laps. A small HUD
 shows speed, gear and lap timing. There are no map/car selectors, menus, results
 screens or finite sessions.
 
-The Silverstone scenery, terrain, barriers, pit surfaces, car, driver, lighting,
-streaming distances, camera and vehicle tuning are ported from Formula Forge.
-The simulation runs at 120 Hz. This is the human-driving baseline; multi-agent
-policies, car-to-car collision and a training interface are not implemented here.
-
 ## Install and run
 
 Install Git and **Unreal Engine 5.8.3 or a newer 5.8 patch**, plus the C++
@@ -17,9 +12,8 @@ toolchain for your operating system. Older Unreal versions cannot reliably read
 these assets; the build scripts reject other major/minor versions.
 
 All track and vehicle assets are included as native Unreal files. The engine is
-installed separately. Blender, raylib, Git LFS and the Formula Forge checkout
-are not required. `FormulaForge.uproject` and the internal module name are
-retained to preserve Unreal asset paths.
+installed separately. `FormulaForge.uproject` and the 
+internal module name are retained to preserve Unreal asset paths.
 
 Clone into a writable folder outside the engine installation:
 
@@ -166,11 +160,4 @@ required.
 Builds, packages, shader caches, logs and saves are ignored by Git under `build/`,
 `Binaries/`, `Intermediate/` and `Saved/`. The Linux executable is
 `build/unreal/package/Linux/FormulaForge/Binaries/Linux/FormulaForge`.
-Runtime logs are in `build/unreal/logs/game.log`; the input test writes
-`build/unreal/home/Saved/input-audit.json` and `silverstone.png`.
-
-## Source and licences
-
-Code ported from [Formula Forge](https://github.com/Vineet-Vinod/Formula-Forge)
-retains its [MIT licence](LICENSE). Track and artwork licences are separate;
-see the [upstream asset credits and source manifests](https://github.com/Vineet-Vinod/Formula-Forge/tree/e24c76300220aef9e55b1cf334fc79b4455b71e8/Attribution).
+Runtime logs are in `build/unreal/logs/game.log`.
