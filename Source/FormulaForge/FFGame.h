@@ -9,6 +9,7 @@
 #include "FFDrivingAudit.h"
 #include "FFRacingLine.hpp"
 #include "FFRacingStint.hpp"
+#include "../../src/racing/bridge.hpp"
 #include "FFGame.generated.h"
 
 class UCameraComponent;
@@ -30,7 +31,13 @@ public:
     bool Paused = false;
     bool ChaseCamera = false;
     bool SceneReady = false;
+    bool PythonReplica = false;
+    FString PythonRaceLabel;
+    TArray<FVector2D> PythonRacePositions;
 private:
+    friend class FFPythonBridge;
+    void LoadCarVisuals();
+    const FFSimulation& VisualSurface() const;
     void ResetTrial();
     void FinishRacingStint();
     void ToggleCamera();
@@ -74,6 +81,9 @@ private:
     FFRacingStint RacingStint;
     bool RacingDrive = false;
     bool RacingLiveAudit = false;
+    TUniquePtr<FFPythonBridge> PythonBridge;
+    UPROPERTY() TArray<TObjectPtr<AFormulaTrialPawn>> PythonCars;
+    UPROPERTY() TObjectPtr<AFormulaTrialPawn> PythonSurfaceOwner;
 };
 
 UCLASS()

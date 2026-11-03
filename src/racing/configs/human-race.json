@@ -1,0 +1,13 @@
+{
+  "mode": "live",
+  "laps": 3,
+  "seconds": 900,
+  "seed": 42,
+  "collisions": "dnf",
+  "output": "build/racing/human-race",
+  "racers": [
+    {"name": "human", "algorithm": "human"},
+    {"name": "baseline", "algorithm": "follow_line"},
+    {"name": "conservative", "algorithm": "follow_line", "parameters": {"pace": 0.9}}
+  ]
+}

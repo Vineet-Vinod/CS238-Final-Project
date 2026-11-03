@@ -10,9 +10,9 @@ case "$(uname -s)" in
 esac
 case "${1:-help}" in
     help|-h|--help)
-        echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'
+        echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|race COMMAND [ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'
         exit 0 ;;
-    build|game-build|python|package|run|native|python-env) ;;
+    build|game-build|python|package|run|race|native|python-env) ;;
     *) echo "Unknown operation: $1" >&2; exit 2 ;;
 esac
 original_home="$HOME"
@@ -33,7 +33,7 @@ if ((available_bytes < minimum_free_bytes)); then
     echo "Unreal operation refused: less than 10 GiB free." >&2
     exit 1
 fi
-if [[ "${1:-}" != run && "${1:-}" != native && "${1:-}" != python-env && ! -x "$engine_root/Engine/Binaries/Linux/UnrealEditor" ]]; then
+if [[ "${1:-}" != run && "${1:-}" != race && "${1:-}" != native && "${1:-}" != python-env && ! -x "$engine_root/Engine/Binaries/Linux/UnrealEditor" ]]; then
     echo "Set UE_ROOT to an extracted Unreal Linux installed build." >&2
     exit 1
 fi
@@ -72,6 +72,7 @@ export UV_CACHE_DIR="$repo_root/build/python/cache"
 export UV_PYTHON_INSTALL_DIR="$repo_root/build/python/python"
 export UV_PROJECT_ENVIRONMENT="$repo_root/.venv"
 export UV_PYTHON_DOWNLOADS=never
+export HYPOTHESIS_STORAGE_DIRECTORY="$repo_root/build/python/hypothesis"
 export UE_PYTHONPATH="$repo_root/tools"
 export SDL_GAMECONTROLLERCONFIG="${SDL_GAMECONTROLLERCONFIG:-}"
 export XAUTHORITY="${XAUTHORITY:-$original_home/.Xauthority}"
@@ -182,6 +183,7 @@ case "${1:-help}" in
   minimum_job_bytes=2000000000
   run_guarded env "UE-LocalDataCachePath=$local_root/ddc" UE-SharedDataCachePath=None bash "$engine_root/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun "-project=$project" -noP4 -platform=Linux -clientconfig=Development -build -cook -stage -pak -iostore -compressed -unattended -utf8output -nocompileuat -nodebuginfo "-stagingdirectory=$local_root/package" "-ubtargs=-MaxParallelActions=1 -NoUBA -UBAStoreCapacityGb=2 -UBAMaxWorkers=1 -UBAHost=127.0.0.1" "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$local_root/ddc\" -ShaderWorkingDir=\"$local_root/shaders/\" -abslog=\"$local_root/logs/cook.log\" -NoLogTimes" "${@:2}"
   if grep -Eq 'Failed to compile Material|ShaderCompileWorker.*crash|Fatal error:' "$local_root/logs/cook.log"; then echo "Cook has shader errors" >&2; exit 1; fi
+  (cd "$repo_root" && sha256sum src/racing/bridge.cpp src/racing/bridge.hpp Source/FormulaForge/FFGame.cpp Source/FormulaForge/FFGame.h Source/FormulaForge/FFTrialHUD.cpp) > "$local_root/package/python-bridge.sha256"
   ;;
  run)
   game="$local_root/package/Linux/FormulaForge/Binaries/Linux/FormulaForge"
@@ -192,8 +194,12 @@ case "${1:-help}" in
  python-env)
   run_guarded uv "${@:2}"
   ;;
+ race)
+  export FF_RACE_GUARDED=1
+  run_guarded "${@:2}"
+  ;;
  native)
   run_guarded nice -n 10 "${@:2}"
   ;;
- *) echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'; exit 2 ;;
+ *) echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|race COMMAND [ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'; exit 2 ;;
 esac

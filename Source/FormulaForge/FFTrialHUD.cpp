@@ -325,6 +325,13 @@ void AFormulaTrialHUD::DrawHUD() {
         marker - direction * 8.0 - across * 8.0, Ink);
     painter.Triangle(marker + direction * 9.0, marker - direction * 5.0 + across * 5.0,
         marker - direction * 5.0 - across * 5.0, trial.invalid ? Red : Mint);
+    for (const auto& position : pawn->PythonRacePositions) {
+        const FVector2D other = (position - trackMap.Centre) * trackMap.UnitsToMap + mapOrigin;
+        painter.Rect(other.X - 3.0f, other.Y - 3.0f, 6.0f, 6.0f, White);
+    }
+    if (!pawn->PythonRaceLabel.IsEmpty()) {
+        painter.Text(pawn->PythonRaceLabel, width * 0.5f, margin + 12.0f, 16.0f, White, 0.5f);
+    }
     if (outsideMap) {
         painter.Text(TEXT("OFF MAP"), margin + 196.0f, height - margin - 42.0f, 13.0f, Amber, 0.5f);
     }

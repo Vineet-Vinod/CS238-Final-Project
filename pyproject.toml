@@ -1,12 +1,12 @@
 [project]
 name = "cs238-racing"
 version = "0.1.0"
-description = "Python hill climbing for the Silverstone simulator"
+description = "Python policies, race sessions and hill climbing for Silverstone"
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2.12,<3"]
 
 [dependency-groups]
-dev = ["mypy>=1.18,<3", "ruff>=0.14,<1", "taskipy>=1.14,<2"]
+dev = ["mypy>=1.18,<3", "ruff>=0.14,<1", "taskipy>=1.14,<2", "pytest>=8,<10", "hypothesis>=6,<7"]
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]
@@ -17,6 +17,7 @@ packages = ["src/racing"]
 
 [project.scripts]
 racing-ai = "racing.cli:main"
+racing-session = "racing.session:main"
 
 [tool.uv]
 cache-dir = "build/python/cache"
@@ -32,6 +33,12 @@ cache-dir = "build/python/ruff"
 line-length = 110
 
 [tool.taskipy.tasks]
-check = "mypy src && ruff check src"
+check = "mypy src && ruff check src && pytest -q src/tests"
+race = "python -m racing.session"
 train = "python -m racing.cli train"
 evaluate = "python -m racing.cli evaluate"
+
+[tool.pytest.ini_options]
+testpaths = ["src/tests"]
+cache_dir = "build/python/pytest"
+addopts = "--basetemp=build/python/pytest-tmp"

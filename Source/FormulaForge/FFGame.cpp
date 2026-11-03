@@ -68,6 +68,12 @@ AFormulaTrialPawn::AFormulaTrialPawn() {
 
 void AFormulaTrialPawn::BeginPlay() {
     Super::BeginPlay();
+    if (PythonReplica) {
+        LoadCarVisuals();
+        SetActorTickEnabled(false);
+        Camera->SetActive(false);
+        return;
+    }
     FCoreDelegates::OnEnginePreExit.AddUObject(this, &AFormulaTrialPawn::DrainRenderingForExit);
     if (FParse::Param(FCommandLine::Get(), TEXT("FFInputAudit"))) InputAudit = MakeUnique<FFDrivingAudit>();
     const FString dataRoot = TEXT("Generated/Data");
@@ -152,6 +158,41 @@ void AFormulaTrialPawn::BeginPlay() {
             return;
         }
     }
+    LoadCarVisuals();
+    FString pythonAddress;
+    if (FParse::Value(FCommandLine::Get(), TEXT("FFPythonSocket="), pythonAddress)) {
+        PythonBridge = MakeUnique<FFPythonBridge>(TCHAR_TO_UTF8(*pythonAddress));
+    }
+    float station = RacingDrive ? 0.01f : Simulation.trial.startStation + Simulation.lapLength - 20.0f;
+    FParse::Value(FCommandLine::Get(), TEXT("FFStation="), station);
+    Simulation.Reset(station);
+    if (RacingLiveAudit) RacingStint.Reset(Simulation);
+    FParse::Value(FCommandLine::Get(), TEXT("FFCapture="), CapturePath);
+    FParse::Value(FCommandLine::Get(), TEXT("FFCaptureDelay="), CaptureDelay);
+    QuitAfterCapture = FParse::Param(FCommandLine::Get(), TEXT("FFQuitAfterCapture"));
+    ChaseCamera = FParse::Param(FCommandLine::Get(), TEXT("FFChase"));
+    UpdateVisual();
+    if (!CapturePath.IsEmpty()) {
+        GEngine->GameViewport->OnScreenshotCaptured().AddUObject(this, &AFormulaTrialPawn::CaptureFinished);
+    }
+    Presentation = GetWorld()->SpawnActor<AFFPresentation>(GetActorLocation(), FRotator::ZeroRotator);
+    if (FParse::Param(FCommandLine::Get(), TEXT("FFAudit"))) {
+        const int32 surfacePoses = AuditVisualSupport();
+        bool streaming = true;
+        for (float position : {1400.0f, 2600.0f, 4500.0f}) {
+            const auto sample = Simulation.Sample(position);
+            streaming &= Presentation->UpdateTiles(WorldPosition(sample.position, Simulation.VisualGround(sample.position)), true);
+        }
+        streaming &= Presentation->UpdateTiles(GetActorLocation(), true);
+        const bool passed = FFSimulation::Audit() && surfacePoses > 0 && streaming;
+        const FString report = FString::Printf(TEXT("{\"passed\":%s,\"road_poses\":4419,\"rendered_surface_poses\":%d,\"visual_streaming\":%s,\"native_vehicle_core\":true}\n"), passed ? TEXT("true") : TEXT("false"), surfacePoses, streaming ? TEXT("true") : TEXT("false"));
+        FFileHelper::SaveStringToFile(report, *(FPaths::ProjectSavedDir() / TEXT("simulation-audit.json")));
+        FPlatformMisc::RequestExitWithStatus(false, passed ? 0 : 1);
+    }
+    UpdateVisual(0.0f);
+}
+
+void AFormulaTrialPawn::LoadCarVisuals() {
     Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Car/Body.Body")));
     FullDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Driver/Driver.Driver"));
     CockpitDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Driver/DriverCockpit.DriverCockpit"));
@@ -184,33 +225,10 @@ void AFormulaTrialPawn::BeginPlay() {
             BodySupportEnvelope += BodySupports.Last();
         }
     }
-    float station = RacingDrive ? 0.01f : Simulation.trial.startStation + Simulation.lapLength - 20.0f;
-    FParse::Value(FCommandLine::Get(), TEXT("FFStation="), station);
-    Simulation.Reset(station);
-    if (RacingLiveAudit) RacingStint.Reset(Simulation);
-    FParse::Value(FCommandLine::Get(), TEXT("FFCapture="), CapturePath);
-    FParse::Value(FCommandLine::Get(), TEXT("FFCaptureDelay="), CaptureDelay);
-    QuitAfterCapture = FParse::Param(FCommandLine::Get(), TEXT("FFQuitAfterCapture"));
-    ChaseCamera = FParse::Param(FCommandLine::Get(), TEXT("FFChase"));
-    UpdateVisual();
-    if (!CapturePath.IsEmpty()) {
-        GEngine->GameViewport->OnScreenshotCaptured().AddUObject(this, &AFormulaTrialPawn::CaptureFinished);
-    }
-    Presentation = GetWorld()->SpawnActor<AFFPresentation>(GetActorLocation(), FRotator::ZeroRotator);
-    if (FParse::Param(FCommandLine::Get(), TEXT("FFAudit"))) {
-        const int32 surfacePoses = AuditVisualSupport();
-        bool streaming = true;
-        for (float position : {1400.0f, 2600.0f, 4500.0f}) {
-            const auto sample = Simulation.Sample(position);
-            streaming &= Presentation->UpdateTiles(WorldPosition(sample.position, Simulation.VisualGround(sample.position)), true);
-        }
-        streaming &= Presentation->UpdateTiles(GetActorLocation(), true);
-        const bool passed = FFSimulation::Audit() && surfacePoses > 0 && streaming;
-        const FString report = FString::Printf(TEXT("{\"passed\":%s,\"road_poses\":4419,\"rendered_surface_poses\":%d,\"visual_streaming\":%s,\"native_vehicle_core\":true}\n"), passed ? TEXT("true") : TEXT("false"), surfacePoses, streaming ? TEXT("true") : TEXT("false"));
-        FFileHelper::SaveStringToFile(report, *(FPaths::ProjectSavedDir() / TEXT("simulation-audit.json")));
-        FPlatformMisc::RequestExitWithStatus(false, passed ? 0 : 1);
-    }
-    UpdateVisual(0.0f);
+}
+
+const FFSimulation& AFormulaTrialPawn::VisualSurface() const {
+    return PythonSurfaceOwner ? PythonSurfaceOwner->Simulation : Simulation;
 }
 
 void AFormulaTrialPawn::FinishRacingStint() {
@@ -241,10 +259,13 @@ void AFormulaTrialPawn::SetupPlayerInputComponent(UInputComponent* input) {
 void AFormulaTrialPawn::EndPlay(const EEndPlayReason::Type reason) {
     FCoreDelegates::OnEnginePreExit.RemoveAll(this);
     if (GEngine && GEngine->GameViewport) GEngine->GameViewport->OnScreenshotCaptured().RemoveAll(this);
+    PythonBridge.Reset();
+    for (auto& car : PythonCars) if (car) car->Destroy();
     Super::EndPlay(reason);
 }
 
 void AFormulaTrialPawn::ResetTrial() {
+    if (PythonBridge) return;
     Simulation.trial = FFTrialState{};
     if (RacingLiveAudit) RacingStint.Reset(Simulation);
     else Simulation.Reset(RacingDrive ? 0.01f : -1.0f);
@@ -298,7 +319,7 @@ void AFormulaTrialPawn::Tick(float deltaSeconds) {
         UE_LOG(LogTemp, Display, TEXT("SILVERSTONE_READY unlimited_laps=true"));
     }
     APlayerController* player = Cast<APlayerController>(GetController());
-    if (!Paused && player) {
+    if (player && (!Paused || PythonBridge)) {
         ArcadeVehicleControl control;
         control.steer = FMath::Clamp(ControllerSteer(player->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) +
             (player->IsInputKeyDown(EKeys::D) ? 1.0f : 0.0f) - (player->IsInputKeyDown(EKeys::A) ? 1.0f : 0.0f), -1.0f, 1.0f);
@@ -306,27 +327,36 @@ void AFormulaTrialPawn::Tick(float deltaSeconds) {
         control.brake = FMath::Max(player->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis),
             player->IsInputKeyDown(EKeys::S) || player->IsInputKeyDown(EKeys::SpaceBar) || player->IsInputKeyDown(EKeys::Gamepad_FaceButton_Right) ? 1.0f : 0.0f);
         control.automaticShift = Automatic;
-        Accumulator += deltaSeconds;
-        constexpr double fixedStep = 1.0 / 120.0;
-        int32 steps = 0;
-        while (Accumulator >= fixedStep && steps < 120) {
-            if (RacingDrive) control = RacingLine.Control(Simulation.vehicle, Simulation.tuning,
-                Simulation.Project(Simulation.vehicle.pos).station, 17.0f);
-            control.shiftUpPressed = !RacingDrive && PendingShifts > 0;
-            control.shiftDownPressed = !RacingDrive && PendingShifts < 0;
-            if (PendingShifts != 0) PendingShifts += PendingShifts > 0 ? -1 : 1;
-            Simulation.Step(control, fixedStep);
-            Accumulator -= fixedStep;
-            ++steps;
-            if (RacingLiveAudit && !RacingStint.Observe(Simulation, RacingLine, control, 1.0f)) {
-                Accumulator = 0.0;
-                FinishRacingStint();
-                break;
+        if (PythonBridge) {
+            control.shiftUpPressed = PendingShifts > 0;
+            control.shiftDownPressed = PendingShifts < 0;
+            if (!PythonBridge->Tick(*this, control, deltaSeconds)) {
+                FPlatformMisc::RequestExit(false);
+                return;
             }
-        }
-        if (Accumulator >= fixedStep) {
-            Accumulator = 0.0;
-            if (Simulation.trial.running) Simulation.trial.invalid = true;
+        } else {
+            Accumulator += deltaSeconds;
+            constexpr double fixedStep = 1.0 / 120.0;
+            int32 steps = 0;
+            while (Accumulator >= fixedStep && steps < 120) {
+                if (RacingDrive) control = RacingLine.Control(Simulation.vehicle, Simulation.tuning,
+                    Simulation.Project(Simulation.vehicle.pos).station, 17.0f);
+                control.shiftUpPressed = !RacingDrive && PendingShifts > 0;
+                control.shiftDownPressed = !RacingDrive && PendingShifts < 0;
+                if (PendingShifts != 0) PendingShifts += PendingShifts > 0 ? -1 : 1;
+                Simulation.Step(control, fixedStep);
+                Accumulator -= fixedStep;
+                ++steps;
+                if (RacingLiveAudit && !RacingStint.Observe(Simulation, RacingLine, control, 1.0f)) {
+                    Accumulator = 0.0;
+                    FinishRacingStint();
+                    break;
+                }
+            }
+            if (Accumulator >= fixedStep) {
+                Accumulator = 0.0;
+                if (Simulation.trial.running) Simulation.trial.invalid = true;
+            }
         }
     }
     UpdateVisual(deltaSeconds);
@@ -345,7 +375,7 @@ void AFormulaTrialPawn::UpdateVisual(float deltaSeconds) {
     const Vec2 right{-forward.y, forward.x};
     TArray<float> contacts;
     for (const auto& mount : WheelRestMounts) {
-        contacts.Add(Simulation.VisualGround(vehicle.pos +
+        contacts.Add(VisualSurface().VisualGround(vehicle.pos +
             (forward * static_cast<float>(mount.X / 100.0) + right * static_cast<float>(mount.Y / 100.0)) * 17.0f));
     }
     const float front = (contacts[0] + contacts[1]) * 0.5f;
@@ -357,7 +387,7 @@ void AFormulaTrialPawn::UpdateVisual(float deltaSeconds) {
     const float pitch = FMath::RadiansToDegrees(FMath::Atan(forwardSlope));
     const float roll = -FMath::RadiansToDegrees(FMath::Atan(rightSlope));
     float elevation = (front + rear) * 0.5f - forwardSlope * 0.015f * 17.0f;
-    if (!vehicle.grounded) elevation += vehicle.elevation - Simulation.Ground(vehicle.pos);
+    if (!vehicle.grounded) elevation += vehicle.elevation - VisualSurface().Ground(vehicle.pos);
     SetActorLocationAndRotation(WorldPosition(vehicle.pos, elevation + 0.002f * 17.0f),
         FRotator(pitch, FMath::RadiansToDegrees(vehicle.heading) - 90.0f, roll));
     const float bodyPitch = FMath::Clamp(FMath::RadiansToDegrees(vehicle.bodyPitch) * 0.10f, -1.0f, 1.0f);
@@ -411,7 +441,7 @@ float AFormulaTrialPawn::ComponentPenetration(const FTransform& transform, const
         const FVector point = transform.TransformPosition(corners[index]);
         footprint[index] = {static_cast<float>(-point.Y / 100.0), static_cast<float>(-point.X / 100.0), static_cast<float>(point.Z / 100.0)};
     }
-    return Simulation.driveSurface.Penetration(footprint);
+    return VisualSurface().driveSurface.Penetration(footprint);
 }
 
 float AFormulaTrialPawn::WheelPenetration(int32 index) const {
@@ -518,3 +548,7 @@ AFormulaTrialGameMode::AFormulaTrialGameMode() {
     DefaultPawnClass = AFormulaTrialPawn::StaticClass();
     HUDClass = AFormulaTrialHUD::StaticClass();
 }
+
+// Compile the live transport from the same source as the Python physics binding.
+#define FF_UNREAL_BRIDGE
+#include "../../src/racing/bridge.cpp"

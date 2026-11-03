@@ -9,30 +9,29 @@ run:
 input-check:
 	bash tools/unreal.sh run -windowed -RenderOffscreen -ForceRes -ResX=1600 -ResY=900 -FFInputAudit '-ExecCmds=t.MaxFPS 30'
 
-CPPFLAGS := -ISource/FormulaForge -ISource/FormulaForge/Native -Isrc/racing/native
+CPPFLAGS := -ISource/FormulaForge -ISource/FormulaForge/Native -Isrc/racing
 CXXFLAGS := -std=c++20 -O2 -fPIC -Wall -Wextra -Wpedantic
 SIMULATION := FFSimulation FFTrackLimits FFPitLane FFDriveSurface FFRacingLine FFRacingStint
 NATIVE := arcade_vehicle track_catalog silverstone_chapel_barriers
 OBJECTS := $(addprefix build/racing/physics/,$(addsuffix .o,$(SIMULATION) $(NATIVE)))
--include $(OBJECTS:.o=.d) build/racing/physics/physics.d
+-include $(OBJECTS:.o=.d) build/racing/physics/bridge.d
 build/racing/physics/%.o: Source/FormulaForge/%.cpp
 	mkdir -p build/racing/physics build/tmp
 	TMPDIR="$(CURDIR)/build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 build/racing/physics/%.o: Source/FormulaForge/Native/%.cpp
 	mkdir -p build/racing/physics build/tmp
 	TMPDIR="$(CURDIR)/build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
-build/racing/physics/physics.o: src/racing/native/physics.cpp src/racing/native/physics.hpp
+build/racing/physics/bridge.o: src/racing/bridge.cpp src/racing/bridge.hpp
 	mkdir -p build/racing/physics build/tmp
 	TMPDIR="$(CURDIR)/build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
-build/racing/libphysics.so: build/racing/physics/physics.o $(OBJECTS)
+build/racing/libphysics.so: build/racing/physics/bridge.o $(OBJECTS)
 	$(CXX) -shared $^ -o $@
 
 .PHONY: run-ai python-setup python-check ai-build train-ai evaluate-ai
-run-ai:
-	bash tools/unreal.sh run -FFAI $(ARGS)
+run-ai: race-live
 python-setup:
 	bash tools/unreal.sh python-env sync --frozen
-python-check: python-setup
+python-check: ai-build
 	bash tools/unreal.sh native uv run --no-sync task check
 ai-build: python-setup
 	bash tools/unreal.sh native $(MAKE) -j1 build/racing/libphysics.so
@@ -40,3 +39,9 @@ train-ai: ai-build
 	bash tools/unreal.sh native uv run --no-sync task train $(ARGS)
 evaluate-ai: ai-build
 	bash tools/unreal.sh native uv run --no-sync task evaluate --line Content/AI/silverstone.ffline $(ARGS)
+
+.PHONY: race race-live
+race: ai-build
+	bash tools/unreal.sh native uv run --no-sync task race $(ARGS)
+race-live: ai-build
+	bash tools/unreal.sh race uv run --no-sync task race --mode live $(ARGS)

@@ -3,8 +3,8 @@
 A standalone Unreal project for the CS238 multi-agent racing work. Launch directly
 onto Silverstone in the existing Ferrari and drive unlimited laps. The driving HUD
 shows lap timing and validity, the circuit/pit minimap, speed, gear, RPM and applied
-pedal bars. There are no map/car selectors, menus, results
-screens or finite sessions.
+pedal bars. Human driving defaults to unlimited laps. Python sessions configure
+finite races with AI and human drivers.
 
 ## Install and run
 
@@ -111,83 +111,187 @@ If a helper reports that the package is missing, run `package` first. Build
 logs are under `build/unreal/logs/`; packaged output is under
 `build/unreal/package/Linux/`, `Windows/` or `Mac/`.
 
-## AI qualifying driver
+## Python races and training
 
-After `make package`, watch the saved Silverstone driver with the full driving HUD:
+All new AI development lives in `src/racing`. Python owns policy decisions,
+training, observations, race configuration, lap counts, contact rules and results.
+`src/racing/bridge.cpp` is the single C++ translation file, with declarations in
+`bridge.hpp`. It exposes the existing game physics to Python and sends live
+states to Unreal. Vehicle handling and track assets remain unchanged.
+
+Install Python 3.12 or newer and `uv`, plus the Linux build dependencies above.
+`uv.lock` pins dependencies; all environment and dependency caches stay here.
 
 ```sh
-make run-ai
-make run-ai ARGS="-windowed"
+make ai-build       # uv sync and build the small physics library
+make python-check   # strict mypy, Ruff and pytest under src/tests
 ```
 
-The AI uses normal steering, throttle, brake and automatic gears at 120 physics
-steps per second. It starts at rest just beyond the line, drives a full outlap,
-and then continues flying laps indefinitely. Pause, reset and camera controls
-remain available. `make run` still starts human driving with manual gears.
-The HUD's energy/deployment indicator is static presentation, not an ERS model.
+### Configure and run a race
+
+The same Python policies and 120 Hz physics run in headless and live modes.
+Headless runs need no Unreal installation. Live mode opens one Unreal process,
+shows every car and the existing driving HUD, and returns keyboard/controller
+inputs to Python. Python advances every car together; rendering cannot skip
+physics steps. Live mode sends display/input frames at 30 Hz.
+
+```sh
+# Two drivers following the saved line, with simple traffic spacing.
+make race ARGS="--racers 2 --laps 3 --output build/racing/two-cars"
+
+# Watch the saved 1:21.503 qualifying driver. Build the updated game first.
+make package
+make run-ai
+
+# Watch a configured race, or drive against two Python agents.
+make race-live ARGS="--config src/racing/configs/traffic.json --output build/racing/watch-01"
+make race-live ARGS="--config src/racing/configs/human-race.json"
+```
+
+`make run-ai` runs a single Python qualifying driver for three laps. It accepts
+the same arguments as `make race-live`, such as `--laps`, `--config` and `--output`.
+`make run` still starts the original unlimited human time trial. Run `make package`
+after changing the bridge or Unreal integration. Python-only changes require no
+Unreal rebuild.
+
+Default CLI runs create a new directory under `build/racing/sessions`.
+Use a fresh output directory when specifying one yourself. It contains the validated `config.json`,
+`results.json`, streamed per-driver telemetry CSVs and memory statistics. Live runs
+also save Unreal logs. Ctrl+C, closing the game, finishing every racer or reaching
+`seconds` ends the session. `seconds` limits simulated time, excluding pauses.
+The process exits with status 2 if any driver fails to finish valid laps.
+
+A racer entry configures one car. The array length is the number of racers,
+bounded at 16 to keep memory use predictable. For example:
+
+```json
+{
+  "mode": "live",
+  "laps": 3,
+  "seconds": 900,
+  "seed": 42,
+  "collisions": "dnf",
+  "output": "build/racing/my-race",
+  "racers": [
+    {"name": "human", "algorithm": "human"},
+    {"name": "baseline", "algorithm": "follow_line"},
+    {"name": "slower", "algorithm": "follow_line", "parameters": {"pace": 0.9}}
+  ]
+}
+```
+
+Available algorithms:
+
+| Algorithm | Behavior |
+| --- | --- |
+| `racing_line` | Python qualifying controller using the saved line; ignores opponents |
+| `follow_line` | Same controller with a simple throttle/brake gap rule for traffic |
+| `human` | One local human, live mode only; camera/HUD follow this racer |
+| `brake` | Holds the brakes, useful for experiments |
+| `module:factory` | Loads your Python policy factory |
+
+`line` selects a different `.ffline` for `racing_line` or `follow_line`. `pace` is between 0 and 1.
+`follow_line` defaults to 0.95 pace for traffic margin and also accepts
+`headway` in seconds and `gap_metres`. The gap rule
+follows cars; it does not plan overtakes. `--racers N` replaces the configuration's
+racer list with N `follow_line` drivers.
+
+Cars start from rest in a single-file grid, seven metres apart. The first car
+starts its timed outlap immediately; cars behind it begin timing as they cross
+the start line. Each car must then complete the requested number of full laps.
+Native timing gates and track limits determine validity. Set `fail_on_invalid`
+to true for qualifying evaluation, which retires a car immediately after a
+violation. Otherwise a racer can recover and complete subsequent laps.
+
+The frozen simulator has no car-to-car impulse model. `collisions: "dnf"` detects
+oriented vehicle-body overlaps at every physics step and retires both drivers.
+`"ghost"` allows overlap for independent comparisons. Retired and finished cars
+no longer participate in contact checks. Both rules run identically headless
+and live. They leave the existing vehicle and barrier physics intact.
+
+In live sessions, pause, camera and gearbox controls remain available. Reset is
+disabled during Python races; start another session to reset the whole grid.
+The existing HUD follows the human, or the racer named by `follow`, or the first
+racer. It adds a race label and opponent minimap markers. The energy indicator
+remains static presentation, not an ERS model.
+
+### Write and evaluate Python policies
+
+Implement `act(observation) -> Action` and expose a factory that accepts
+`PolicyContext` and a dictionary of parameters. For a working example, see
+`src/racing/examples.py`, selectable as `racing.examples:make_preview_driver`.
+Validate your algorithm's configuration with Pydantic as that example does.
+Put dataclasses in `racing_dataclasses.py`.
+
+Observations are immutable dataclasses containing the ego car, opponents within
+`opponent_range` metres, five track-preview points and simulation time. Distances
+are metres, speeds metres per second, and angles radians. Steering is bounded
+at [-1, 1]; throttle and brake at [0, 1]. Actions can request automatic gears or
+individual shifts. Policies cannot change the physics tuning through this API.
+
+Every policy receives the same pre-step state. Opponents outside the configured
+range are absent; this is a starting observation interface, without sensor noise
+or occlusion. The context supplies a per-driver seed and the track geometry.
+Use your own seeded RNG for reproducible stochastic policies.
+
+```python
+from racing.config import RaceConfig
+from racing.environment import RaceEnvironment
+from racing.racing_dataclasses import Action
+
+with RaceEnvironment(RaceConfig(seconds=2)) as race:
+    observations = race.observations()
+    while not race.done:
+        # Omit actions to use configured policies, or supply actions by racer name.
+        observations = race.step({"baseline": Action(throttle=0.2)})
+    result = race.result()
+    observations = race.reset()
+```
+
+Use `Simulator.reset()`, `state()` and `step(Action(...))` for a single car.
+Use `RaceEnvironment` for joint observations, policy evaluation and episode
+termination. `run_session(config)` adds output files and live presentation.
+Run your own headless experiments through
+`bash tools/unreal.sh native uv run python -m racing.my_experiment` to retain the
+resource limits. Use `bash tools/unreal.sh race uv run python -m racing.my_experiment`
+when your Python script calls `run_session()` in live mode.
+`Simulator.reference_evaluate()` retains the original native qualifying stint
+for regression comparisons; normal evaluation and training use the Python driver.
+
+### Hill climbing
 
 The included `Content/AI/silverstone.ffline` is the original 1:21.503 qualifying
-policy. Its original training provenance is beside it. The port does not change
-vehicle physics, handling, shifting, camera or circuit assets.
-
-### Python hill climbing on Linux
-
-The trainer lives in `src/racing`. Python implements initialization, mutations,
-hill climbing, checkpoints, the CLI and reports. A small `ctypes` binding calls
-our existing C++ simulation, controller and geometry planner. Vehicle physics
-are shared with Unreal, with no second physics implementation in Python.
-
-Install Python 3.12 or newer and `uv`, a C++20 compiler, GNU Make, Bubblewrap and
-a systemd user session. No Unreal installation is needed for training. The
-simulator data is included in `Content/Generated/Data`; no human lap is required.
-`uv.lock` pins dependencies. `make python-setup` creates `.venv` and installs
-those locked dependencies, including this project as an editable Python package.
-After setup, `uv run racing-ai --help` lists the CLI options. Use the guarded Make
-commands below for training and evaluation on this machine. They build the
-physics binding automatically. All dependency caches and downloads stay here.
+policy. Python implements line initialization orchestration, mutations, hill
+climbing, evaluation, checkpoints, CLI and reports. The bridge retains access
+to the simulator's existing minimum-curvature and speed-profile geometry helpers.
+There is no genetic algorithm.
 
 ```sh
-# Generate a line from track geometry and improve it for an hour.
+# Initialize from track geometry and train without a human lap.
 make train-ai ARGS="--seconds 3600 --seed 42 --output build/racing/search-01"
 
-# Continue from the included fast policy with smaller mutations.
+# Refine the saved fast policy.
 make train-ai ARGS="--line Content/AI/silverstone.ffline --mutation-scale 0.1 --seconds 3600 --output build/racing/refinement-01"
 
-# Evaluate the saved baseline and create an interactive telemetry report.
+# Evaluate an outlap, pushlap and inlap; only the pushlap scores.
 make evaluate-ai ARGS="--report --output build/racing/verification-01"
-
-# Watch a trained policy in Unreal; quote this entire argument if its path has spaces.
-make run-ai ARGS="-windowed -FFRacingLine=build/racing/search-01/best.ffline"
 ```
 
-Each evaluation starts from rest and requires a clean outlap, pushlap and inlap.
-Only the pushlap time scores. Track-limit violations, barrier contact, missed
-timing gates and pit speeding reject the candidate. Hill climbing randomly
-changes smooth sections of the line or speed profile, or controller settings,
-and retains strict improvements. There is no genetic algorithm in this port.
+`initial.ffline`, `best.ffline`, `best.json`, `run.json` and `history.csv` retain
+the policy, score and search history. Reports add `telemetry.csv` and an
+interactive `report.html`. `--evaluations N` and `--seconds N` bound the search
+at candidate boundaries. Best checkpoints are written atomically.
 
-Use a fresh output directory for every run. `initial.ffline`, `best.ffline`,
-`best.json`, `run.json` and `history.csv` retain the policy, score and search
-history. Evaluation with `--report` also saves `telemetry.csv` and `report.html`.
-`--evaluations N` bounds the candidate count; `--seconds N` bounds the search
-at candidate boundaries. Best checkpoints are written atomically. A policy file
-is specific to this track and physics. Seeds reproduce Python runs with the same
-interpreter, native library and data; they do not replay the old C++ RNG sequence.
+A policy file is specific to this track and physics. Seeded runs reproduce
+results with the same interpreter, library and data. Python's floating-point
+controller can differ slightly from the original C++ controller; the baseline
+regression checks valid laps and agreement within 0.01 seconds.
 
-`make python-check` runs strict mypy and Ruff through taskipy and uv. No tests
-folder is required.
-
-Python training and native compilation run one job at a time, capped at 1.5 GB RAM
-and one CPU with job swap disabled. The Linux guard also monitors whole-machine
-memory and free disk space. All outputs stay in this repo. Training on Windows
-and macOS has not been verified; their packaged game accepts `-FFAI` as a game
-argument and uses the staged default policy.
-
-For a deterministic packaged-game check that exits after the three-lap stint:
-
-```sh
-make run-ai ARGS="-FFRacingLiveAudit -nullrhi -UseFixedTimeStep -FPS=30"
-```
+Linux native compilation, training, headless races and checks run under a 1.5 GB
+job cap with no swap. Live Python and Unreal share one guarded job capped at
+4 GB. The existing guard also stops at 10 GB total machine usage, preserves free
+disk space, serializes heavy jobs and makes paths outside this repo read-only.
+The Python bridge and live transport are currently supported on Linux.
 
 ## Controls
 
@@ -208,27 +312,22 @@ Crossing the start line starts timing; subsequent full laps continue indefinitel
 Leaving the track or hitting a barrier invalidates the lap without ending driving.
 Reset clears this run's lap timing. There is no persistent best-lap save.
 
-## Code for the AI work
+## Code layout
 
-- `Source/FormulaForge/FFSimulation.hpp` is the renderer-independent vehicle and
-  circuit simulation. `Step(control, seconds)` advances one car; `Reset()` puts
-  it near the start. `vehicle`, `trial`, `Project()` and `Sample()` expose state
-  and track geometry. Load the surface/limits/pit data before driving, as shown
-  in `AFormulaTrialPawn::BeginPlay()` in `Source/FormulaForge/FFGame.cpp`.
-- `Source/FormulaForge/Native/arcade_vehicle.hpp` declares `ArcadeVehicleControl`, vehicle state and
-  tuning. Simulation positions and velocities use 17 units per metre; station,
-  lap length and `halfWidth` use metres. Unreal world coordinates in centimetres
-  are `(simulation.y, -simulation.x, simulation.elevation) * 100 / 17`.
-- `src/racing/trainer.py` implements hill climbing; `policy.py` implements the
-  initialization and mutation choices. `racing_dataclasses.py` holds the policy
-  types, and `options.py` validates CLI inputs and simulator results with Pydantic.
-- `src/racing/native/physics.cpp` exposes the existing simulation through a
-  shared library. It contains no search loop or candidate selection.
-- `FFGame.cpp` polls human controls, runs the fixed-step accumulator and places
-  the car/camera. This is the input integration point for future policies.
-- `FFPresentation.cpp` streams the existing track tiles and sets lighting.
-  `Content/Generated/Data` holds the surface triangles, barriers, white-line
-  limits and manifests used by the native simulation and presentation.
+- `src/racing/bridge.cpp` and `bridge.hpp`: native physics binding, wire format
+  and Unreal presentation/input translation.
+- `src/racing/environment.py`: simultaneous stepping, observations and race rules.
+- `src/racing/drivers.py` and `examples.py`: Python policies and factory loading.
+- `src/racing/config.py`: validated race/driver configuration and results.
+- `src/racing/session.py` and `live.py`: Python runner and live Unreal connection.
+- `src/racing/trainer.py`, `policy.py` and `evaluation.py`: qualifying training.
+- `src/racing/racing_dataclasses.py`: typed in-process data.
+- `src/racing/configs`: example session configurations.
+- `src/tests`: policy/physics parity, actions, race rules and transport checks.
+- `Source/FormulaForge`: the existing vehicle/track simulator and Unreal view.
+  `FFGame.cpp` delegates Python-session display/input to the bridge; normal
+  human driving still follows the existing game loop.
+- `Content/Generated/Data`: surfaces, barriers, white lines and manifests.
 
 ## Checks and output
 
