@@ -10,9 +10,9 @@ case "$(uname -s)" in
 esac
 case "${1:-help}" in
     help|-h|--help)
-        echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]'
+        echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'
         exit 0 ;;
-    build|game-build|python|package|run|native) ;;
+    build|game-build|python|package|run|native|python-env) ;;
     *) echo "Unknown operation: $1" >&2; exit 2 ;;
 esac
 original_home="$HOME"
@@ -23,17 +23,17 @@ minimum_free_bytes=$((10 * 1024 * 1024 * 1024))
 minimum_job_bytes=1000000000
 maximum_job_bytes=4000000000
 network_args=()
-if [[ "$1" == native ]]; then
+if [[ "$1" == native || "$1" == python-env ]]; then
     minimum_job_bytes=256000000
     maximum_job_bytes=1500000000
-    network_args=(--unshare-net)
+    if [[ "$1" == native ]]; then network_args=(--unshare-net); fi
 fi
 available_bytes="$(df -B1 --output=avail "$repo_root" | tail -1 | tr -d ' ')"
 if ((available_bytes < minimum_free_bytes)); then
     echo "Unreal operation refused: less than 10 GiB free." >&2
     exit 1
 fi
-if [[ "${1:-}" != run && "${1:-}" != native && ! -x "$engine_root/Engine/Binaries/Linux/UnrealEditor" ]]; then
+if [[ "${1:-}" != run && "${1:-}" != native && "${1:-}" != python-env && ! -x "$engine_root/Engine/Binaries/Linux/UnrealEditor" ]]; then
     echo "Set UE_ROOT to an extracted Unreal Linux installed build." >&2
     exit 1
 fi
@@ -68,13 +68,17 @@ export UBA_ROOT="$local_root/uba"
 export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 export UE_USE_SYSTEM_DOTNET=0
 export PYTHONDONTWRITEBYTECODE=1
+export UV_CACHE_DIR="$repo_root/build/python/cache"
+export UV_PYTHON_INSTALL_DIR="$repo_root/build/python/python"
+export UV_PROJECT_ENVIRONMENT="$repo_root/.venv"
+export UV_PYTHON_DOWNLOADS=never
 export UE_PYTHONPATH="$repo_root/tools"
 export SDL_GAMECONTROLLERCONFIG="${SDL_GAMECONTROLLERCONFIG:-}"
 export XAUTHORITY="${XAUTHORITY:-$original_home/.Xauthority}"
 common_args=("-UserDir=$local_root/home/" "-ShaderWorkingDir=$local_root/shaders/" -DDC=InstalledNoZenLocalFallback -NoSharedDDC "-LocalDataCachePath=$local_root/ddc" -SCCProvider=None -NoSplash -NoSound -NoCrashDialog -NoAnalytics -notraceserver -unattended)
 guard_cpu_properties=()
 case "${1:-help}" in
-    game-build|native) guard_cpu_properties=(-p CPUQuota=100%) ;;
+    game-build|native|python-env) guard_cpu_properties=(-p CPUQuota=100%) ;;
 esac
 export UE_ENGINE_ROOT="$engine_root"
 export FF_REPO_ROOT="$repo_root"
@@ -185,8 +189,11 @@ case "${1:-help}" in
   run_guarded "$game" "${common_args[@]}" -SaveToUserDir -ResX=1600 -ResY=900 "-abslog=$local_root/logs/game.log" "${@:2}"
 
   ;;
+ python-env)
+  run_guarded uv "${@:2}"
+  ;;
  native)
   run_guarded nice -n 10 "${@:2}"
   ;;
- *) echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]'; exit 2 ;;
+ *) echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'; exit 2 ;;
 esac

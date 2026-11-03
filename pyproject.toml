@@ -1,0 +1,37 @@
+[project]
+name = "cs238-racing"
+version = "0.1.0"
+description = "Python hill climbing for the Silverstone simulator"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.12,<3"]
+
+[dependency-groups]
+dev = ["mypy>=1.18,<3", "ruff>=0.14,<1", "taskipy>=1.14,<2"]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/racing"]
+
+[project.scripts]
+racing-ai = "racing.cli:main"
+
+[tool.uv]
+cache-dir = "build/python/cache"
+python-downloads = "never"
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+cache_dir = "build/python/mypy"
+
+[tool.ruff]
+cache-dir = "build/python/ruff"
+line-length = 110
+
+[tool.taskipy.tasks]
+check = "mypy src && ruff check src"
+train = "python -m racing.cli train"
+evaluate = "python -m racing.cli evaluate"

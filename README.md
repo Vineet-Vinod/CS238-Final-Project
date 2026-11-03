@@ -130,12 +130,21 @@ The included `Content/AI/silverstone.ffline` is the original 1:21.503 qualifying
 policy. Its original training provenance is beside it. The port does not change
 vehicle physics, handling, shifting, camera or circuit assets.
 
-### Offline hill climbing on Linux
+### Python hill climbing on Linux
 
-Training uses the same renderer-independent C++ simulation as Unreal. No engine
-installation is needed for these commands; use a C++20 compiler, GNU Make,
-Bubblewrap and a systemd user session. The simulator data is included in
-`Content/Generated/Data`. No human lap is required to initialize a new line.
+The trainer lives in `src/racing`. Python implements initialization, mutations,
+hill climbing, checkpoints, the CLI and reports. A small `ctypes` binding calls
+our existing C++ simulation, controller and geometry planner. Vehicle physics
+are shared with Unreal, with no second physics implementation in Python.
+
+Install Python 3.12 or newer and `uv`, a C++20 compiler, GNU Make, Bubblewrap and
+a systemd user session. No Unreal installation is needed for training. The
+simulator data is included in `Content/Generated/Data`; no human lap is required.
+`uv.lock` pins dependencies. `make python-setup` creates `.venv` and installs
+those locked dependencies, including this project as an editable Python package.
+After setup, `uv run racing-ai --help` lists the CLI options. Use the guarded Make
+commands below for training and evaluation on this machine. They build the
+physics binding automatically. All dependency caches and downloads stay here.
 
 ```sh
 # Generate a line from track geometry and improve it for an hour.
@@ -161,9 +170,14 @@ Use a fresh output directory for every run. `initial.ffline`, `best.ffline`,
 `best.json`, `run.json` and `history.csv` retain the policy, score and search
 history. Evaluation with `--report` also saves `telemetry.csv` and `report.html`.
 `--evaluations N` bounds the candidate count; `--seconds N` bounds the search
-at candidate boundaries. A policy file is specific to this track and physics.
+at candidate boundaries. Best checkpoints are written atomically. A policy file
+is specific to this track and physics. Seeds reproduce Python runs with the same
+interpreter, native library and data; they do not replay the old C++ RNG sequence.
 
-Native training and compilation run one job at a time, capped at 1.5 GB RAM
+`make python-check` runs strict mypy and Ruff through taskipy and uv. No tests
+folder is required.
+
+Python training and native compilation run one job at a time, capped at 1.5 GB RAM
 and one CPU with job swap disabled. The Linux guard also monitors whole-machine
 memory and free disk space. All outputs stay in this repo. Training on Windows
 and macOS has not been verified; their packaged game accepts `-FFAI` as a game
@@ -205,6 +219,11 @@ Reset clears this run's lap timing. There is no persistent best-lap save.
   tuning. Simulation positions and velocities use 17 units per metre; station,
   lap length and `halfWidth` use metres. Unreal world coordinates in centimetres
   are `(simulation.y, -simulation.x, simulation.elevation) * 100 / 17`.
+- `src/racing/trainer.py` implements hill climbing; `policy.py` implements the
+  initialization and mutation choices. `racing_dataclasses.py` holds the policy
+  types, and `options.py` validates CLI inputs and simulator results with Pydantic.
+- `src/racing/native/physics.cpp` exposes the existing simulation through a
+  shared library. It contains no search loop or candidate selection.
 - `FFGame.cpp` polls human controls, runs the fixed-step accumulator and places
   the car/camera. This is the input integration point for future policies.
 - `FFPresentation.cpp` streams the existing track tiles and sets lighting.
