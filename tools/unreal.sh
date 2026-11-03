@@ -10,9 +10,9 @@ case "$(uname -s)" in
 esac
 case "${1:-help}" in
     help|-h|--help)
-        echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|check|native COMMAND [ARGS]'
+        echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]'
         exit 0 ;;
-    build|game-build|python|package|run|check|native) ;;
+    build|game-build|python|package|run|native) ;;
     *) echo "Unknown operation: $1" >&2; exit 2 ;;
 esac
 original_home="$HOME"
@@ -33,7 +33,7 @@ if ((available_bytes < minimum_free_bytes)); then
     echo "Unreal operation refused: less than 10 GiB free." >&2
     exit 1
 fi
-if [[ "${1:-}" != run && "${1:-}" != check && "${1:-}" != native && ! -x "$engine_root/Engine/Binaries/Linux/UnrealEditor" ]]; then
+if [[ "${1:-}" != run && "${1:-}" != native && ! -x "$engine_root/Engine/Binaries/Linux/UnrealEditor" ]]; then
     echo "Set UE_ROOT to an extracted Unreal Linux installed build." >&2
     exit 1
 fi
@@ -74,7 +74,7 @@ export XAUTHORITY="${XAUTHORITY:-$original_home/.Xauthority}"
 common_args=("-UserDir=$local_root/home/" "-ShaderWorkingDir=$local_root/shaders/" -DDC=InstalledNoZenLocalFallback -NoSharedDDC "-LocalDataCachePath=$local_root/ddc" -SCCProvider=None -NoSplash -NoSound -NoCrashDialog -NoAnalytics -notraceserver -unattended)
 guard_cpu_properties=()
 case "${1:-help}" in
-    check|game-build|native) guard_cpu_properties=(-p CPUQuota=100%) ;;
+    game-build|native) guard_cpu_properties=(-p CPUQuota=100%) ;;
 esac
 export UE_ENGINE_ROOT="$engine_root"
 export FF_REPO_ROOT="$repo_root"
@@ -188,8 +188,5 @@ case "${1:-help}" in
  native)
   run_guarded nice -n 10 "${@:2}"
   ;;
- check)
-  run_guarded make -j1 native-check
-  ;;
- *) echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|check|native COMMAND [ARGS]'; exit 2 ;;
+ *) echo 'Usage: tools/unreal.sh build|game-build|python SCRIPT|package|run [ARGS]|native COMMAND [ARGS]'; exit 2 ;;
 esac

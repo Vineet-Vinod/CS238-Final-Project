@@ -175,9 +175,6 @@ For a deterministic packaged-game check that exits after the three-lap stint:
 make run-ai ARGS="-FFRacingLiveAudit -nullrhi -UseFixedTimeStep -FPS=30"
 ```
 
-`make check` includes the saved policy's clean stint and original lap time, the
-line/model/control tests, stint rejection/scoring tests, and driving/camera checks.
-
 ## Controls
 
 | Action | Keyboard | Controller |
