@@ -4,9 +4,9 @@ import math
 import random
 from pathlib import Path
 
-from racing.options import Options
-from racing.racing_dataclasses import Controller, Node, Policy
-from racing.simulator import Simulator
+from racing.algorithms.hill_climb.hill_climb_dataclasses import Controller, Node, Policy
+from racing.algorithms.hill_climb.options import Options
+from racing.helpers.simulator import Simulator
 
 
 def float32(value: float) -> float:

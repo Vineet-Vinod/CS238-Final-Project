@@ -2,8 +2,8 @@ import math
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-from racing.drivers import clamp
-from racing.racing_dataclasses import Action, Observation, PolicyContext
+from racing.helpers.drivers import clamp
+from racing.helpers.racing_dataclasses import Action, Observation, PolicyContext
 
 
 class PreviewOptions(BaseModel):

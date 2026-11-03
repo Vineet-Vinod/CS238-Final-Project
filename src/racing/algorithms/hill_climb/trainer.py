@@ -4,19 +4,13 @@ import random
 import resource
 import signal
 import time
-from pathlib import Path
 from types import FrameType
 
-from racing.options import Options
-from racing.policy import initialize, load, mutate, parse_canonical, serialize
-from racing.report import result_json, save_report
-from racing.simulator import Simulator
-
-
-def atomic_write(path: Path, text: str) -> None:
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text)
-    temporary.replace(path)
+from racing.algorithms.hill_climb.options import Options
+from racing.algorithms.hill_climb.policy import initialize, load, mutate, parse_canonical, serialize
+from racing.algorithms.hill_climb.report import result_json, save_report
+from racing.helpers.files import atomic_write
+from racing.helpers.simulator import Simulator
 
 
 def run(options: Options) -> int:

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from racing.options import Evaluation
+from racing.helpers.config import Evaluation
 
 
 def lap_time(seconds: float) -> str:

@@ -3,8 +3,9 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from racing.options import ROOT, Options
-from racing.trainer import run
+from racing.algorithms.hill_climb.options import Options
+from racing.algorithms.hill_climb.trainer import run
+from racing.helpers.config import ROOT
 
 
 class Arguments(argparse.Namespace):

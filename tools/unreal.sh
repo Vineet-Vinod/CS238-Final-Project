@@ -183,7 +183,7 @@ case "${1:-help}" in
   minimum_job_bytes=2000000000
   run_guarded env "UE-LocalDataCachePath=$local_root/ddc" UE-SharedDataCachePath=None bash "$engine_root/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun "-project=$project" -noP4 -platform=Linux -clientconfig=Development -build -cook -stage -pak -iostore -compressed -unattended -utf8output -nocompileuat -nodebuginfo "-stagingdirectory=$local_root/package" "-ubtargs=-MaxParallelActions=1 -NoUBA -UBAStoreCapacityGb=2 -UBAMaxWorkers=1 -UBAHost=127.0.0.1" "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$local_root/ddc\" -ShaderWorkingDir=\"$local_root/shaders/\" -abslog=\"$local_root/logs/cook.log\" -NoLogTimes" "${@:2}"
   if grep -Eq 'Failed to compile Material|ShaderCompileWorker.*crash|Fatal error:' "$local_root/logs/cook.log"; then echo "Cook has shader errors" >&2; exit 1; fi
-  (cd "$repo_root" && sha256sum src/racing/bridge.cpp src/racing/bridge.hpp Source/FormulaForge/FFGame.cpp Source/FormulaForge/FFGame.h Source/FormulaForge/FFTrialHUD.cpp) > "$local_root/package/python-bridge.sha256"
+  (cd "$repo_root" && sha256sum src/racing/helpers/bridge.cpp src/racing/helpers/bridge.hpp Source/FormulaForge/FFGame.cpp Source/FormulaForge/FFGame.h Source/FormulaForge/FFTrialHUD.cpp) > "$local_root/package/python-bridge.sha256"
   ;;
  run)
   game="$local_root/package/Linux/FormulaForge/Binaries/Linux/FormulaForge"

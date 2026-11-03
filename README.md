@@ -115,7 +115,7 @@ logs are under `build/unreal/logs/`; packaged output is under
 
 All new AI development lives in `src/racing`. Python owns policy decisions,
 training, observations, race configuration, lap counts, contact rules and results.
-`src/racing/bridge.cpp` is the single C++ translation file, with declarations in
+`src/racing/helpers/bridge.cpp` is the single C++ translation file, with declarations in
 `bridge.hpp`. It exposes the existing game physics to Python and sends live
 states to Unreal. Vehicle handling and track assets remain unchanged.
 
@@ -144,8 +144,8 @@ make package
 make run-ai
 
 # Watch a configured race, or drive against two Python agents.
-make race-live ARGS="--config src/racing/configs/traffic.json --output build/racing/watch-01"
-make race-live ARGS="--config src/racing/configs/human-race.json"
+make race-live ARGS="--config src/racing/algorithms/hill_climb/race.json --output build/racing/watch-01"
+make race-live ARGS="--config src/racing/algorithms/hill_climb/human-race.json"
 ```
 
 `make run-ai` runs a single Python qualifying driver for three laps. It accepts
@@ -219,9 +219,14 @@ remains static presentation, not an ERS model.
 
 Implement `act(observation) -> Action` and expose a factory that accepts
 `PolicyContext` and a dictionary of parameters. For a working example, see
-`src/racing/examples.py`, selectable as `racing.examples:make_preview_driver`.
+`src/racing/algorithms/preview/driver.py`, selectable as
+`racing.algorithms.preview.driver:make_preview_driver`. The complete racing
+example is in `src/racing/algorithms/hill_climb`, including its driver, training,
+input models and race configs.
 Validate your algorithm's configuration with Pydantic as that example does.
-Put dataclasses in `racing_dataclasses.py`.
+Keep each algorithm in its own directory under `racing/algorithms`, with its
+local dataclasses in `<algorithm>_dataclasses.py`. Shared observation/action types
+are in `racing.helpers.racing_dataclasses`.
 
 Observations are immutable dataclasses containing the ego car, opponents within
 `opponent_range` metres, five track-preview points and simulation time. Distances
@@ -231,13 +236,14 @@ individual shifts. Policies cannot change the physics tuning through this API.
 
 Every policy receives the same pre-step state. Opponents outside the configured
 range are absent; this is a starting observation interface, without sensor noise
-or occlusion. The context supplies a per-driver seed and the track geometry.
+or occlusion. The context supplies a per-driver seed, the track geometry and the simulator
+data directory.
 Use your own seeded RNG for reproducible stochastic policies.
 
 ```python
-from racing.config import RaceConfig
-from racing.environment import RaceEnvironment
-from racing.racing_dataclasses import Action
+from racing.helpers.config import RaceConfig
+from racing.helpers.environment import RaceEnvironment
+from racing.helpers.racing_dataclasses import Action
 
 with RaceEnvironment(RaceConfig(seconds=2)) as race:
     observations = race.observations()
@@ -252,8 +258,8 @@ Use `Simulator.reset()`, `state()` and `step(Action(...))` for a single car.
 Use `RaceEnvironment` for joint observations, policy evaluation and episode
 termination. `run_session(config)` adds output files and live presentation.
 Run your own headless experiments through
-`bash tools/unreal.sh native uv run python -m racing.my_experiment` to retain the
-resource limits. Use `bash tools/unreal.sh race uv run python -m racing.my_experiment`
+`bash tools/unreal.sh native uv run python -m racing.algorithms.my_strategy.train` to retain the
+resource limits. Use `bash tools/unreal.sh race uv run python -m racing.algorithms.my_strategy.train`
 when your Python script calls `run_session()` in live mode.
 `Simulator.reference_evaluate()` retains the original native qualifying stint
 for regression comparisons; normal evaluation and training use the Python driver.
@@ -314,20 +320,37 @@ Reset clears this run's lap timing. There is no persistent best-lap save.
 
 ## Code layout
 
-- `src/racing/bridge.cpp` and `bridge.hpp`: native physics binding, wire format
-  and Unreal presentation/input translation.
-- `src/racing/environment.py`: simultaneous stepping, observations and race rules.
-- `src/racing/drivers.py` and `examples.py`: Python policies and factory loading.
-- `src/racing/config.py`: validated race/driver configuration and results.
-- `src/racing/session.py` and `live.py`: Python runner and live Unreal connection.
-- `src/racing/trainer.py`, `policy.py` and `evaluation.py`: qualifying training.
-- `src/racing/racing_dataclasses.py`: typed in-process data.
-- `src/racing/configs`: example session configurations.
-- `src/tests`: policy/physics parity, actions, race rules and transport checks.
-- `Source/FormulaForge`: the existing vehicle/track simulator and Unreal view.
-  `FFGame.cpp` delegates Python-session display/input to the bridge; normal
-  human driving still follows the existing game loop.
-- `Content/Generated/Data`: surfaces, barriers, white lines and manifests.
+```text
+src/
+├── racing/
+│   ├── helpers/                 # Bridge, simulator API, runner, config and shared types
+│   └── algorithms/
+│       ├── hill_climb/           # Saved-line drivers, training, reports and race configs
+│       └── preview/              # Minimal policy factory example
+└── tests/
+    ├── test_racing.py            # Shared simulator/runner checks
+    └── test_hill_climb.py        # Qualifying parity and three-car following example
+```
+
+Start with [the hill-climb example](src/racing/algorithms/hill_climb/README.md).
+Its `race.json` runs three hill-climbed racers following each other. Both headless
+and live execution use the same factory entrypoint:
+
+```sh
+make race ARGS="--config src/racing/algorithms/hill_climb/race.json"
+make race-live ARGS="--config src/racing/algorithms/hill_climb/race.json"
+```
+
+Create another directory under `racing/algorithms` for your next policy. Keep its
+policy, belief state, trajectories, training, input models and configs together.
+Select it with `racing.algorithms.<name>.driver:make_driver` in a racer config;
+no helper-package edits or C++ changes are required. The `racing_line` and
+`follow_line` short names remain available for the existing baseline.
+
+`Source/FormulaForge` contains the existing vehicle/track simulator and Unreal
+view. `FFGame.cpp` includes the bridge from `src/racing/helpers` for Python-session
+display/input. Normal human driving still follows the existing game loop.
+`Content/Generated/Data` contains surfaces, barriers, white lines and manifests.
 
 ## Checks and output
 

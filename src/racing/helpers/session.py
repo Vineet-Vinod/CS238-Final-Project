@@ -9,13 +9,12 @@ from types import FrameType
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from racing.config import DriverConfig, RaceConfig, RaceResult
-from racing.environment import RaceEnvironment
-from racing.evaluation import TELEMETRY_HEADER, telemetry_row
-from racing.live import LiveSession
-from racing.options import ROOT
-from racing.racing_dataclasses import Action
-from racing.trainer import atomic_write
+from racing.helpers.config import ROOT, DriverConfig, RaceConfig, RaceResult
+from racing.helpers.environment import RaceEnvironment
+from racing.helpers.files import atomic_write
+from racing.helpers.live import LiveSession
+from racing.helpers.racing_dataclasses import Action
+from racing.helpers.telemetry import TELEMETRY_HEADER, telemetry_row
 
 
 class Arguments(argparse.Namespace):

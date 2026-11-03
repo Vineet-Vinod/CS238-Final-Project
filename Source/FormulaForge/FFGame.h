@@ -9,7 +9,7 @@
 #include "FFDrivingAudit.h"
 #include "FFRacingLine.hpp"
 #include "FFRacingStint.hpp"
-#include "../../src/racing/bridge.hpp"
+#include "../../src/racing/helpers/bridge.hpp"
 #include "FFGame.generated.h"
 
 class UCameraComponent;

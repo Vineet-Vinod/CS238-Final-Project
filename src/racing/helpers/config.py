@@ -3,14 +3,14 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
-from racing.options import ROOT
+ROOT = Path(__file__).resolve().parents[3]
 
 
 class DriverConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     name: str = Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")
     algorithm: str = "racing_line"
-    line: Path = ROOT / "Content/AI/silverstone.ffline"
+    line: Path | None = None
     parameters: dict[str, JsonValue] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -53,17 +53,6 @@ class RaceConfig(BaseModel):
         return self
 
 
-class RacingLineOptions(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
-    pace: float = Field(default=1.0, gt=0, le=1.0)
-
-
-class FollowingOptions(RacingLineOptions):
-    pace: float = Field(default=0.95, gt=0, le=1.0)
-    headway: float = Field(default=0.8, ge=0.3, le=3)
-    gap_metres: float = Field(default=6, ge=3, le=30)
-
-
 class HumanInput(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     steer: float = Field(ge=-1, le=1)
@@ -100,3 +89,18 @@ class RaceResult(BaseModel):
     simulated_seconds: float
     reason: str
     racers: tuple[DriverResult, ...]
+
+
+class Evaluation(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid", frozen=True)
+    valid: bool
+    outlap_seconds: float
+    pushlap_seconds: float
+    inlap_seconds: float
+    simulated_seconds: float
+    distance_metres: float
+    completed_laps: int = Field(ge=0, le=3)
+    maximum_tracking_error_metres: float
+    failure_station_metres: float
+    failure: str
+    score: float

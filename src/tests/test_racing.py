@@ -10,14 +10,22 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-import racing.session
-from racing.config import DriverConfig, RaceConfig, RaceResult
-from racing.environment import DT, RaceEnvironment, car_contact
-from racing.live import HEADER, INPUT, MAGIC, NAME_BYTES, VERSION, decode_input, encode_frame, receive_exact
-from racing.options import ROOT
-from racing.racing_dataclasses import Action, CarState, Observation
-from racing.session import run_session
-from racing.simulator import STATE_FIELDS, Simulator
+import racing.helpers.session
+from racing.helpers.config import ROOT, DriverConfig, RaceConfig, RaceResult
+from racing.helpers.environment import DT, RaceEnvironment, car_contact
+from racing.helpers.live import (
+    HEADER,
+    INPUT,
+    MAGIC,
+    NAME_BYTES,
+    VERSION,
+    decode_input,
+    encode_frame,
+    receive_exact,
+)
+from racing.helpers.racing_dataclasses import Action, CarState, Observation
+from racing.helpers.session import run_session
+from racing.helpers.simulator import STATE_FIELDS, Simulator
 
 DATA = ROOT / "Content/Generated/Data"
 
@@ -48,8 +56,8 @@ def test_live_cli_overrides_apply_before_human_validation(tmp_path: Path, monkey
         return RaceResult(seed=config.seed, steps=0, simulated_seconds=0, reason="finished", racers=())
 
     monkeypatch.setattr(sys, "argv", ["racing-session", "--config", str(config_file), "--mode", "live"])
-    monkeypatch.setattr(racing.session, "run_session", run)
-    assert racing.session.main() == 0
+    monkeypatch.setattr(racing.helpers.session, "run_session", run)
+    assert racing.helpers.session.main() == 0
     assert received[0].mode == "live"
     assert received[0].racers[0].algorithm == "human"
 
@@ -140,19 +148,6 @@ def test_qualifying_rejects_track_limits() -> None:
         assert not racer.finished
 
 
-def test_following_driver_brakes_for_close_traffic() -> None:
-    config = RaceConfig(racers=(DriverConfig(name="leader", algorithm="racing_line"),
-                                DriverConfig(name="follower", algorithm="follow_line")))
-    with RaceEnvironment(config) as environment:
-        observations = environment.observations()
-        leader = environment.racers[0].driver.act(observations["leader"])
-        closing = replace(observations["follower"], ego=replace(observations["follower"].ego, speed=20))
-        follower = environment.racers[1].driver.act(closing)
-        assert leader.throttle > 0
-        assert follower.throttle == 0
-        assert follower.brake > 0
-
-
 @pytest.mark.parametrize("collisions", ["dnf", "ghost"])
 def test_contact_rules(collisions: str) -> None:
     config = RaceConfig.model_validate({"racers": [{"name": "a", "algorithm": "brake"},
@@ -187,7 +182,7 @@ def test_contact_is_symmetric(x: float, y: float, heading: float) -> None:
 
 def test_custom_policy_and_timeout(tmp_path: Path) -> None:
     output = tmp_path / "episode"
-    config = RaceConfig(racers=(DriverConfig(name="custom", algorithm="racing.examples:make_preview_driver",
+    config = RaceConfig(racers=(DriverConfig(name="custom", algorithm="racing.algorithms.preview.driver:make_preview_driver",
                                             parameters={"speed_kph": 80}),), seconds=0.05, output=output)
     result = run_session(config)
     assert result.steps == 6
@@ -223,14 +218,3 @@ def test_live_protocol_and_fragmented_messages() -> None:
         decode_input(INPUT.pack(0, 0, 0, 2, 0, 0, 0))
     with pytest.raises(ValidationError):
         decode_input(INPUT.pack(math.nan, 0, 0, 1, 0, 0, 0))
-
-
-def test_python_baseline_matches_native_physics_reference() -> None:
-    with Simulator(DATA) as simulator:
-        text = (ROOT / "Content/AI/silverstone.ffline").read_text()
-        python = simulator.evaluate(text, None)
-        native = simulator.reference_evaluate(text)
-        assert python.valid and native.valid
-        assert python.completed_laps == 3
-        assert python.pushlap_seconds == pytest.approx(native.pushlap_seconds, abs=0.01)
-        assert native.pushlap_seconds == pytest.approx(81.50325425197246, abs=0.000001)

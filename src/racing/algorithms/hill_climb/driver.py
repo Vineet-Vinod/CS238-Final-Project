@@ -1,36 +1,13 @@
-import importlib
 import math
-from collections.abc import Callable
-from typing import Protocol, cast, runtime_checkable
 
 from pydantic import JsonValue
 
-from racing.config import DriverConfig, FollowingOptions, RacingLineOptions
-from racing.policy import load, serialize
-from racing.racing_dataclasses import Action, Observation, Policy, PolicyContext
-from racing.simulator import Simulator
-
-
-@runtime_checkable
-class Driver(Protocol):
-    def act(self, observation: Observation) -> Action: ...
-
-
-Factory = Callable[[PolicyContext, dict[str, JsonValue]], Driver]
-
-
-def clamp(value: float, lower: float = 0.0, upper: float = 1.0) -> float:
-    return min(upper, max(lower, value))
-
-
-def smoothstep(value: float) -> float:
-    value = clamp(value)
-    return value * value * (3.0 - 2.0 * value)
-
-
-class BrakeDriver:
-    def act(self, observation: Observation) -> Action:
-        return Action(brake=1.0)
+from racing.algorithms.hill_climb.hill_climb_dataclasses import Policy
+from racing.algorithms.hill_climb.options import FollowingOptions, RacingLineOptions
+from racing.algorithms.hill_climb.policy import load
+from racing.helpers.drivers import clamp, smoothstep
+from racing.helpers.racing_dataclasses import Action, Observation, PolicyContext
+from racing.helpers.simulator import Simulator
 
 
 class RacingLineDriver:
@@ -126,26 +103,15 @@ class FollowingDriver(RacingLineDriver):
         return Action(action.steer, throttle, brake)
 
 
-def create_driver(config: DriverConfig, context: PolicyContext, simulator: Simulator) -> Driver:
-    if config.algorithm in ("racing_line", "follow_line"):
-        options = RacingLineOptions.model_validate(config.parameters) if config.algorithm == "racing_line" else (
-            FollowingOptions.model_validate(config.parameters))
-        policy = load(config.line, simulator)
-        simulator.normalize(serialize(policy))
-        if isinstance(options, FollowingOptions):
-            return FollowingDriver(policy, simulator.plan(), simulator.tuning(), options)
+def make_driver(context: PolicyContext, parameters: dict[str, JsonValue]) -> FollowingDriver:
+    options = FollowingOptions.model_validate(parameters)
+    with Simulator(context.data) as simulator:
+        policy = load(options.line, simulator)
+        return FollowingDriver(policy, simulator.plan(), simulator.tuning(), options)
+
+
+def make_qualifying_driver(context: PolicyContext, parameters: dict[str, JsonValue]) -> RacingLineDriver:
+    options = RacingLineOptions.model_validate(parameters)
+    with Simulator(context.data) as simulator:
+        policy = load(options.line, simulator)
         return RacingLineDriver(policy, simulator.plan(), simulator.tuning(), options.pace)
-    if config.algorithm == "brake":
-        if config.parameters:
-            raise ValueError("brake does not accept parameters")
-        return BrakeDriver()
-    if config.algorithm == "human":
-        if config.parameters:
-            raise ValueError("human does not accept parameters")
-        return BrakeDriver()
-    module_name, factory_name = config.algorithm.split(":")
-    factory = cast(Factory, getattr(importlib.import_module(module_name), factory_name))
-    driver = factory(context, dict(config.parameters))
-    if not isinstance(driver, Driver):
-        raise TypeError(f"{config.algorithm} must return an object with act(observation)")
-    return driver

@@ -6,8 +6,8 @@ from typing import Self, cast
 
 from pydantic import FiniteFloat, TypeAdapter
 
-from racing.options import ROOT, Evaluation
-from racing.racing_dataclasses import Action, CarState
+from racing.helpers.config import ROOT, Evaluation
+from racing.helpers.racing_dataclasses import Action, CarState
 
 Points = list[tuple[FiniteFloat, FiniteFloat, FiniteFloat, FiniteFloat]]
 POINTS = TypeAdapter(Points)
@@ -99,7 +99,7 @@ class Simulator(AbstractContextManager["Simulator"]):
         return cast(float, self._library.ff_surface(self._handle, x, y, tangent_x, tangent_y))
 
     def evaluate(self, text: str, telemetry: Path | None) -> Evaluation:
-        from racing.evaluation import evaluate
+        from racing.algorithms.hill_climb.evaluation import evaluate
 
         return evaluate(self, text, telemetry)
 

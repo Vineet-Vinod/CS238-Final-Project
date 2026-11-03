@@ -551,4 +551,4 @@ AFormulaTrialGameMode::AFormulaTrialGameMode() {
 
 // Compile the live transport from the same source as the Python physics binding.
 #define FF_UNREAL_BRIDGE
-#include "../../src/racing/bridge.cpp"
+#include "../../src/racing/helpers/bridge.cpp"

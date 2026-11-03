@@ -9,16 +9,15 @@ from contextlib import AbstractContextManager
 from types import TracebackType
 from typing import Self
 
-from racing.config import HumanInput, RaceConfig
-from racing.environment import RaceEnvironment
-from racing.options import ROOT
+from racing.helpers.config import ROOT, HumanInput, RaceConfig
+from racing.helpers.environment import RaceEnvironment
 
 MAGIC = 0x46465243
 VERSION = 1
 HEADER = struct.Struct("<8I")
 INPUT = struct.Struct("<7d")
 NAME_BYTES = 32
-LIVE_SOURCES = ("src/racing/bridge.cpp", "src/racing/bridge.hpp", "Source/FormulaForge/FFGame.cpp",
+LIVE_SOURCES = ("src/racing/helpers/bridge.cpp", "src/racing/helpers/bridge.hpp", "Source/FormulaForge/FFGame.cpp",
                 "Source/FormulaForge/FFGame.h", "Source/FormulaForge/FFTrialHUD.cpp")
 
 

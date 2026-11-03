@@ -3,7 +3,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ROOT = Path(__file__).resolve().parents[2]
+from racing.helpers.config import ROOT
 
 
 class Options(BaseModel):
@@ -35,16 +35,13 @@ class Options(BaseModel):
         return self
 
 
-class Evaluation(BaseModel):
-    model_config = ConfigDict(allow_inf_nan=False, extra="forbid", frozen=True)
-    valid: bool
-    outlap_seconds: float
-    pushlap_seconds: float
-    inlap_seconds: float
-    simulated_seconds: float
-    distance_metres: float
-    completed_laps: int = Field(ge=0, le=3)
-    maximum_tracking_error_metres: float
-    failure_station_metres: float
-    failure: str
-    score: float
+class RacingLineOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+    line: Path = ROOT / "Content/AI/silverstone.ffline"
+    pace: float = Field(default=1.0, gt=0, le=1.0)
+
+
+class FollowingOptions(RacingLineOptions):
+    pace: float = Field(default=0.95, gt=0, le=1.0)
+    headway: float = Field(default=0.8, ge=0.3, le=3)
+    gap_metres: float = Field(default=6, ge=3, le=30)

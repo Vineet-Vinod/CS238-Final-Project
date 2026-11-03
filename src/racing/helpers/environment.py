@@ -3,9 +3,9 @@ from contextlib import AbstractContextManager, ExitStack
 from types import TracebackType
 from typing import Self
 
-from racing.config import DriverResult, LapResult, RaceConfig, RaceResult
-from racing.drivers import RacingLineDriver, create_driver
-from racing.racing_dataclasses import (
+from racing.helpers.config import DriverResult, LapResult, RaceConfig, RaceResult
+from racing.helpers.drivers import TrajectoryDriver, create_driver
+from racing.helpers.racing_dataclasses import (
     Action,
     CarState,
     Observation,
@@ -14,7 +14,7 @@ from racing.racing_dataclasses import (
     Racer,
     TrackPoint,
 )
-from racing.simulator import Simulator
+from racing.helpers.simulator import Simulator
 
 DT = 1.0 / 120.0
 
@@ -84,8 +84,8 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
                                        for i, sample in enumerate(simulator.samples(1024)))
                 state = simulator.reset(0.01 - index * 7.0)
                 context = PolicyContext(config.name, (self.config.seed + index) % 4294967296,
-                                        state.lap_length, self.track)
-                driver = create_driver(config, context, simulator)
+                                        state.lap_length, self.track, self.config.data)
+                driver = create_driver(config, context)
                 self.racers.append(Racer(config.name, config.algorithm, simulator, driver, state, []))
         except BaseException:
             self._stack.close()
@@ -140,7 +140,7 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
             movement -= state.lap_length / 2
             racer.distance += movement
             racer.elapsed = (self.steps + 1) * DT
-            if isinstance(racer.driver, RacingLineDriver):
+            if isinstance(racer.driver, TrajectoryDriver):
                 x, y, _ = racer.driver.sample(state.progress)
                 racer.tracking_error = math.hypot(state.x - x, state.y - y)
                 racer.maximum_tracking_error = max(racer.maximum_tracking_error, racer.tracking_error)

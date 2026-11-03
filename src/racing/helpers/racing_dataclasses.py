@@ -1,42 +1,12 @@
 import math
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from racing.config import LapResult
-    from racing.drivers import Driver
-    from racing.simulator import Simulator
-
-
-@dataclass
-class Controller:
-    lookahead_metres: float = 6.0
-    lookahead_seconds: float = 0.30
-    prediction_seconds: float = 0.06
-    speed_gain: float = 2.0
-    lateral_safety: float = 0.82
-    braking_safety: float = 0.65
-    acceleration_feedforward: float = 1.0
-
-
-@dataclass
-class Node:
-    x: float
-    y: float
-    tangent_x: float
-    tangent_y: float
-    left: float
-    right: float
-    offset: float = 0.0
-    speed_scale: float = 1.0
-    surface_grip: float = 1.0
-
-
-@dataclass
-class Policy:
-    lap_length: float
-    controller: Controller
-    nodes: list[Node]
+    from racing.helpers.config import LapResult
+    from racing.helpers.drivers import Driver
+    from racing.helpers.simulator import Simulator
 
 
 @dataclass(frozen=True)
@@ -129,6 +99,7 @@ class PolicyContext:
     seed: int
     lap_length: float
     track: tuple[TrackPoint, ...]
+    data: Path
 
 
 @dataclass
