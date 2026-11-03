@@ -13,18 +13,19 @@ CPPFLAGS := -ISource/FormulaForge -ISource/FormulaForge/Native -Isrc/racing/help
 CXXFLAGS := -std=c++20 -O2 -fPIC -Wall -Wextra -Wpedantic
 SIMULATION := FFSimulation FFTrackLimits FFPitLane FFDriveSurface FFRacingLine FFRacingStint
 NATIVE := arcade_vehicle track_catalog silverstone_chapel_barriers
-OBJECTS := $(addprefix build/racing/physics/,$(addsuffix .o,$(SIMULATION) $(NATIVE)))
--include $(OBJECTS:.o=.d) build/racing/physics/python_bridge.d
-build/racing/physics/%.o: Source/FormulaForge/%.cpp
-	mkdir -p build/racing/physics build/tmp
-	TMPDIR="$(CURDIR)/build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
-build/racing/physics/%.o: Source/FormulaForge/Native/%.cpp
-	mkdir -p build/racing/physics build/tmp
-	TMPDIR="$(CURDIR)/build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
-build/racing/physics/python_bridge.o: src/racing/helpers/bridge.cpp src/racing/helpers/bridge.hpp
-	mkdir -p build/racing/physics build/tmp
-	TMPDIR="$(CURDIR)/build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
-build/racing/libphysics.so: build/racing/physics/python_bridge.o $(OBJECTS)
+OBJECTS := $(addprefix Build/racing/physics/,$(addsuffix .o,$(SIMULATION) $(NATIVE)))
+-include $(OBJECTS:.o=.d) Build/racing/physics/python_bridge.d
+Build/racing/physics/%.o: Source/FormulaForge/%.cpp
+	mkdir -p Build/racing/physics Build/tmp
+	TMPDIR="$(CURDIR)/Build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+Build/racing/physics/%.o: Source/FormulaForge/Native/%.cpp
+	mkdir -p Build/racing/physics Build/tmp
+	TMPDIR="$(CURDIR)/Build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+Build/racing/physics/python_bridge.o: src/racing/helpers/bridge.cpp src/racing/helpers/bridge.hpp
+	mkdir -p Build/racing/physics Build/tmp
+	TMPDIR="$(CURDIR)/Build/tmp" $(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+Binaries/libphysics.so: Build/racing/physics/python_bridge.o $(OBJECTS)
+	mkdir -p Binaries
 	$(CXX) -shared $^ -o $@
 
 .PHONY: run-ai python-setup python-check ai-build train-ai evaluate-ai
@@ -34,11 +35,11 @@ python-setup:
 python-check: ai-build
 	bash tools/unreal.sh native uv run --no-sync task check
 ai-build: python-setup
-	bash tools/unreal.sh native $(MAKE) -j1 build/racing/libphysics.so
+	bash tools/unreal.sh native $(MAKE) -j1 Binaries/libphysics.so
 train-ai: ai-build
 	bash tools/unreal.sh native uv run --no-sync task train $(ARGS)
 evaluate-ai: ai-build
-	bash tools/unreal.sh native uv run --no-sync task evaluate --line Content/AI/silverstone.ffline $(ARGS)
+	bash tools/unreal.sh native uv run --no-sync task evaluate --line Content/Data/silverstone.ffline $(ARGS)
 
 .PHONY: race race-live
 race: ai-build

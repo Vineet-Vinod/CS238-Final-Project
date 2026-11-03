@@ -2,11 +2,12 @@ from dataclasses import replace
 
 import pytest
 
+from racing.algorithms.hill_climb import race_config
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
 from racing.helpers.environment import RaceEnvironment
 from racing.helpers.simulator import Simulator
 
-DATA = ROOT / "Content/Generated/Data"
+DATA = ROOT / "Content/Data"
 
 
 def test_following_driver_brakes_for_close_traffic() -> None:
@@ -24,7 +25,7 @@ def test_following_driver_brakes_for_close_traffic() -> None:
 
 def test_python_baseline_matches_native_physics_reference() -> None:
     with Simulator(DATA) as simulator:
-        text = (ROOT / "Content/AI/silverstone.ffline").read_text()
+        text = (ROOT / "Content/Data/silverstone.ffline").read_text()
         python = simulator.evaluate(text, None)
         native = simulator.reference_evaluate(text)
         assert python.valid and native.valid
@@ -34,11 +35,11 @@ def test_python_baseline_matches_native_physics_reference() -> None:
 
 
 def test_hill_climb_sample_runs_three_clean_laps() -> None:
-    config = RaceConfig.model_validate_json((ROOT / "src/racing/algorithms/hill_climb/race.json").read_text())
+    config = race_config()
     assert len(config.racers) == 3
     with RaceEnvironment(config) as environment:
         assert {type(racer.driver).__module__ for racer in environment.racers} == {
-            "racing.algorithms.hill_climb.driver"}
+            "racing.algorithms.hill_climb"}
         while not environment.done:
             environment.step()
         result = environment.result()

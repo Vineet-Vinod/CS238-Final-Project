@@ -18,7 +18,7 @@ STATE_FIELDS = 40
 
 class Simulator(AbstractContextManager["Simulator"]):
     def __init__(self, data: Path) -> None:
-        self._library = ctypes.CDLL(str(ROOT / "build/racing/libphysics.so"))
+        self._library = ctypes.CDLL(str(ROOT / "Binaries/libphysics.so"))
         self._library.ff_open.argtypes = [ctypes.c_char_p]
         self._library.ff_open.restype = ctypes.c_void_p
         self._library.ff_close.argtypes = [ctypes.c_void_p]
@@ -99,7 +99,7 @@ class Simulator(AbstractContextManager["Simulator"]):
         return cast(float, self._library.ff_surface(self._handle, x, y, tangent_x, tangent_y))
 
     def evaluate(self, text: str, telemetry: Path | None) -> Evaluation:
-        from racing.algorithms.hill_climb.evaluation import evaluate
+        from racing.helpers.evaluation import evaluate
 
         return evaluate(self, text, telemetry)
 

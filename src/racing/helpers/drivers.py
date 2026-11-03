@@ -41,8 +41,8 @@ def create_driver(config: DriverConfig, context: PolicyContext) -> Driver:
             raise ValueError(f"{config.algorithm} does not accept parameters")
         return BrakeDriver()
     aliases = {
-        "racing_line": "racing.algorithms.hill_climb.driver:make_qualifying_driver",
-        "follow_line": "racing.algorithms.hill_climb.driver:make_driver",
+        "racing_line": "racing.helpers.line:make_driver",
+        "follow_line": "racing.algorithms.hill_climb:make_driver",
     }
     algorithm = aliases.get(config.algorithm, config.algorithm)
     module_name, factory_name = algorithm.split(":")

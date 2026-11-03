@@ -90,7 +90,7 @@ def run_session(config: RaceConfig) -> RaceResult:
         signal.signal(signal.SIGTERM, old_term)
 
 
-def main() -> int:
+def main(default: RaceConfig | None = None) -> int:
     parser = argparse.ArgumentParser(description="Configure and run Python racing policies on the game simulator")
     parser.add_argument("--config", type=Path, help="JSON race configuration")
     parser.add_argument("--mode", choices=("headless", "live"))
@@ -102,10 +102,10 @@ def main() -> int:
     args = parser.parse_args(namespace=Arguments())
     try:
         values: dict[str, object] = dict(TypeAdapter(dict[str, JsonValue]).validate_json(
-            args.config.read_text())) if args.config else {}
-        if "output" not in values and args.output is None:
+            args.config.read_text())) if args.config else (default.model_dump() if default else {})
+        if args.output is None and (not args.config or "output" not in values):
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-            values["output"] = ROOT / "build/racing/sessions" / stamp
+            values["output"] = ROOT / "Build/racing/sessions" / stamp
         for field in ("mode", "laps", "seconds", "output", "seed"):
             value = getattr(args, field)
             if value is not None:

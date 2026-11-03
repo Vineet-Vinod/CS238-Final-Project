@@ -27,7 +27,7 @@ from racing.helpers.racing_dataclasses import Action, CarState, Observation
 from racing.helpers.session import run_session
 from racing.helpers.simulator import STATE_FIELDS, Simulator
 
-DATA = ROOT / "Content/Generated/Data"
+DATA = ROOT / "Content/Data"
 
 
 def test_reject_inconsistent_config() -> None:
@@ -39,6 +39,8 @@ def test_reject_inconsistent_config() -> None:
         RaceConfig(racers=tuple(DriverConfig(name=str(i)) for i in range(17)))
     with pytest.raises(ValidationError):
         RaceConfig(output=Path("/tmp/outside"))
+    with pytest.raises(ValidationError):
+        RaceConfig(output=ROOT / "results")
     with pytest.raises(ValidationError):
         RaceConfig(seconds=math.nan)
     with pytest.raises(ValidationError):
@@ -182,8 +184,8 @@ def test_contact_is_symmetric(x: float, y: float, heading: float) -> None:
 
 def test_custom_policy_and_timeout(tmp_path: Path) -> None:
     output = tmp_path / "episode"
-    config = RaceConfig(racers=(DriverConfig(name="custom", algorithm="racing.algorithms.preview.driver:make_preview_driver",
-                                            parameters={"speed_kph": 80}),), seconds=0.05, output=output)
+    config = RaceConfig(racers=(DriverConfig(name="custom", algorithm="racing.algorithms.hill_climb:make_driver",
+                                            parameters={"headway": 1.0}),), seconds=0.05, output=output)
     result = run_session(config)
     assert result.steps == 6
     assert result.reason == "timeout"

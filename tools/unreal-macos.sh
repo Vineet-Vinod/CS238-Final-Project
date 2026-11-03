@@ -16,7 +16,7 @@ fi
 
 engine_root="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.8}"
 project="$repo_root/FormulaForge.uproject"
-local_root="$repo_root/build/unreal"
+local_root="$repo_root/Build/unreal"
 if [[ "$action" != run ]]; then
     source "$repo_root/tools/engine-version.sh"
     check_engine_version "$engine_root"
@@ -25,7 +25,7 @@ if [[ "$action" != run ]]; then
         exit 1
     fi
 fi
-mkdir -p "$local_root"/{home,logs,tmp,ddc,shaders,dotnet,nuget}
+mkdir -p "$local_root"/{home,logs,tmp,shaders,dotnet,nuget} "$repo_root/Build/DerivedDataCache" "$repo_root/Binaries"
 if ! mkdir "$local_root/operation.lockdir" 2>/dev/null; then
     echo "Another operation is active. If a previous run was killed, remove $local_root/operation.lockdir after confirming it has stopped." >&2
     exit 1
@@ -41,7 +41,7 @@ export UE_ENGINE_ROOT="$engine_root"
 export FF_REPO_ROOT="$repo_root"
 export uebp_LogFolder="$local_root/logs/uat"
 export uebp_FinalLogFolder="$local_root/logs/uat"
-common_args=("-UserDir=$local_root/home/" -SaveToUserDir -NoSplash -NoSound -NoAnalytics -notraceserver)
+common_args=("-UserDir=$repo_root/Build/" -SaveToUserDir -NoSplash -NoSound -NoAnalytics -notraceserver)
 
 case "$action" in
     build)
@@ -51,15 +51,15 @@ case "$action" in
         bash "$engine_root/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun "-project=$project" \
             -noP4 -platform=Mac -clientconfig=Development -build -cook -stage -pak -iostore \
             -compressed -unattended -utf8output -nocompileuat -nodebuginfo \
-            "-stagingdirectory=$local_root/package" '-ubtargs=-MaxParallelActions=1 -NoUBA' \
-            "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$local_root/ddc\" -ShaderWorkingDir=\"$local_root/shaders\" -abslog=\"$local_root/logs/cook.log\""
+            "-stagingdirectory=$repo_root/Binaries/Package" '-ubtargs=-MaxParallelActions=1 -NoUBA' \
+            "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$repo_root/Build/DerivedDataCache\" -ShaderWorkingDir=\"$local_root/shaders\" -abslog=\"$local_root/logs/cook.log\""
         if grep -Eq 'Failed to compile Material|ShaderCompileWorker.*crash|Fatal error:' "$local_root/logs/cook.log"; then
             echo 'Cook has shader errors.' >&2
             exit 1
         fi
         ;;
     run)
-        game="$local_root/package/Mac/FormulaForge.app/Contents/MacOS/FormulaForge"
+        game="$repo_root/Binaries/Package/Mac/FormulaForge.app/Contents/MacOS/FormulaForge"
         if [[ ! -x "$game" ]]; then
             echo 'Run make package first.' >&2
             exit 1

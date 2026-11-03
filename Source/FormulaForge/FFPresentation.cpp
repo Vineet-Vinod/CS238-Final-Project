@@ -44,11 +44,10 @@ void AFFPresentation::BeginPlay() {
     RenderBudget.Y = FMath::Clamp(RenderBudget.Y, 200, 2160);
     PresetScreenPercentage = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat();
     UpdateRenderResolution();
-    const FString visualRoot = TEXT("Generated");
     SilverstoneTiles = true;
     FString contents;
-    if (!FFileHelper::LoadFileToString(contents, *(FPaths::ProjectContentDir() / visualRoot / TEXT("Data/render_tiles.csv")))) {
-        UE_LOG(LogTemp, Fatal, TEXT("Missing packaged render tile manifest in %s."), *visualRoot);
+    if (!FFileHelper::LoadFileToString(contents, *(FPaths::ProjectContentDir() / TEXT("Data/render_tiles.csv")))) {
+        UE_LOG(LogTemp, Fatal, TEXT("Missing packaged Data/render_tiles.csv."));
         return;
     }
     TArray<FString> lines;
@@ -61,7 +60,7 @@ void AFFPresentation::BeginPlay() {
             return;
         }
         FFVisualTile tile;
-        tile.mesh = FSoftObjectPath(FString::Printf(TEXT("/Game/%s/Track/%s.%s"), *visualRoot, *fields[0], *fields[0]));
+        tile.mesh = FSoftObjectPath(FString::Printf(TEXT("/Game/Track/%s.%s"), *fields[0], *fields[0]));
         tile.bounds = FBox(FVector(FCString::Atod(*fields[1]), FCString::Atod(*fields[2]), FCString::Atod(*fields[3])),
             FVector(FCString::Atod(*fields[4]), FCString::Atod(*fields[5]), FCString::Atod(*fields[6])));
         tile.building = fields[0].StartsWith(TEXT("Building_"));
@@ -103,7 +102,7 @@ void AFFPresentation::ConfigureDaylight() {
     skylight->SourceType = SLS_SpecifiedCubemap;
     skylight->CubemapResolution = 128;
     skylight->SetRealTimeCapture(false);
-    UTextureCube* daylightCube = LoadObject<UTextureCube>(nullptr, TEXT("/Game/Generated/Environment/Daylight.Daylight"));
+    UTextureCube* daylightCube = LoadObject<UTextureCube>(nullptr, TEXT("/Game/Environment/Daylight.Daylight"));
     skylight->SetCubemap(daylightCube);
     skylight->SetSourceCubemapAngle(skyYaw);
     skylight->SetIntensity(0.80f);
@@ -112,7 +111,7 @@ void AFFPresentation::ConfigureDaylight() {
     UStaticMeshComponent* sphere = dome->GetStaticMeshComponent();
     sphere->SetMobility(EComponentMobility::Movable);
     sphere->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-    sphere->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Environment/DaylightSky.DaylightSky")));
+    sphere->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Environment/DaylightSky.DaylightSky")));
     float skyBrightness = 0.65f;
     FParse::Value(FCommandLine::Get(), TEXT("FFSkyBrightness="), skyBrightness);
     if (!FMath::IsFinite(skyBrightness)) skyBrightness = 0.65f;

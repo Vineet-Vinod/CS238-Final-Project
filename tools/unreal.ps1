@@ -19,7 +19,7 @@ if (-not $engineRoot) {
     $engineRoot = Join-Path $env:ProgramFiles 'Epic Games\UE_5.8'
 }
 $project = Join-Path $repoRoot 'FormulaForge.uproject'
-$localRoot = Join-Path $repoRoot 'build\unreal'
+$localRoot = Join-Path $repoRoot 'Build\unreal'
 if ($Action -ne 'run') {
     $versionFile = Join-Path $engineRoot 'Engine\Build\Build.version'
     if (-not (Test-Path -LiteralPath $versionFile)) {
@@ -30,7 +30,7 @@ if ($Action -ne 'run') {
         throw 'Unreal 5.8.3 or a newer 5.8 patch is required.'
     }
 }
-foreach ($directory in @('home', 'logs', 'tmp', 'ddc', 'shaders', 'dotnet', 'nuget')) {
+foreach ($directory in @('home', 'logs', 'tmp', 'shaders', 'dotnet', 'nuget')) {
     New-Item -ItemType Directory -Force -Path (Join-Path $localRoot $directory) | Out-Null
 }
 $operationLock = $null
@@ -54,22 +54,22 @@ try {
             & (Join-Path $engineRoot 'Engine\Build\BatchFiles\Build.bat') FormulaForgeEditor Win64 Development $project -WaitMutex -MaxParallelActions=1 -NoUBA "-Log=$logRoot\build.log"
         }
         'package' {
-            [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath', (Join-Path $localRoot 'ddc'), 'Process')
+            [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath', (Join-Path $repoRoot 'Build\DerivedDataCache'), 'Process')
             $cookOptions = '-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC'
             $uatArgs = @('BuildCookRun', "-project=$project", '-noP4', '-platform=Win64',
                 '-clientconfig=Development', '-build', '-cook', '-stage', '-pak', '-iostore',
                 '-compressed', '-unattended', '-utf8output', '-nocompileuat', '-nodebuginfo',
-                "-stagingdirectory=$localRoot\package", '-ubtargs=-MaxParallelActions=1 -NoUBA',
+                "-stagingdirectory=$repoRoot\Binaries\Package", '-ubtargs=-MaxParallelActions=1 -NoUBA',
                 "-AdditionalCookerOptions=$cookOptions")
             Set-Content -LiteralPath $packageLog -Value ''
             & (Join-Path $engineRoot 'Engine\Build\BatchFiles\RunUAT.bat') @uatArgs | Tee-Object -FilePath $packageLog
         }
         'run' {
-            $game = Join-Path $localRoot 'package\Windows\FormulaForge\Binaries\Win64\FormulaForge.exe'
+            $game = Join-Path $repoRoot 'Binaries\Package\Windows\FormulaForge\Binaries\Win64\FormulaForge.exe'
             if (-not (Test-Path -LiteralPath $game)) {
                 throw 'Run tools/unreal.ps1 package first.'
             }
-            & $game "-UserDir=$localRoot\home/" -SaveToUserDir -NoSplash -NoSound -NoAnalytics -notraceserver "-abslog=$logRoot\game.log" @GameArgs
+            & $game "-UserDir=$repoRoot\Build/" -SaveToUserDir -NoSplash -NoSound -NoAnalytics -notraceserver "-abslog=$logRoot\game.log" @GameArgs
         }
     }
     if ($LASTEXITCODE -ne 0) {

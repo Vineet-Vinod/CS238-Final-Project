@@ -75,10 +75,10 @@ class LiveSession(AbstractContextManager["LiveSession"]):
             raise RuntimeError("Use make race-live so Python and Unreal share one memory guard")
         if struct.pack("=I", 1) != struct.pack("<I", 1):
             raise RuntimeError("Live protocol requires a little-endian host")
-        game = ROOT / "build/unreal/package/Linux/FormulaForge/Binaries/Linux/FormulaForge"
+        game = ROOT / "Binaries/Package/Linux/FormulaForge/Binaries/Linux/FormulaForge"
         if not game.is_file():
             raise RuntimeError("Run make package first to build Unreal with the Python bridge")
-        manifest = ROOT / "build/unreal/package/python-bridge.sha256"
+        manifest = ROOT / "Binaries/Package/python-bridge.sha256"
         expected = "".join(f"{hashlib.sha256((ROOT / name).read_bytes()).hexdigest()}  {name}\n"
                            for name in LIVE_SOURCES)
         if not manifest.is_file() or manifest.read_text() != expected:
@@ -88,10 +88,10 @@ class LiveSession(AbstractContextManager["LiveSession"]):
         self.listener.bind("\0" + address)
         self.listener.listen(1)
         self.listener.settimeout(0.5)
-        local = ROOT / "build/unreal"
+        local = ROOT / "Build/unreal"
         command = [str(game), f"-FFPythonSocket={address}", "-windowed", "-ResX=1600", "-ResY=900",
-                   "-SaveToUserDir", f"-UserDir={local / 'home'}/", f"-ShaderWorkingDir={local / 'shaders'}/",
-                   "-DDC=InstalledNoZenLocalFallback", "-NoSharedDDC", f"-LocalDataCachePath={local / 'ddc'}",
+                   "-SaveToUserDir", f"-UserDir={ROOT / 'Build'}/", f"-ShaderWorkingDir={local / 'shaders'}/",
+                   "-DDC=InstalledNoZenLocalFallback", "-NoSharedDDC", f"-LocalDataCachePath={ROOT / 'Build/DerivedDataCache'}",
                    "-SCCProvider=None", "-NoSplash", "-NoSound", "-NoCrashDialog", "-NoAnalytics",
                    "-notraceserver", "-unattended", f"-abslog={self.config.output.resolve() / 'unreal.log'}",
                    "-ExecCmds=t.MaxFPS 60"]

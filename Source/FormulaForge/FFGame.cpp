@@ -76,7 +76,7 @@ void AFormulaTrialPawn::BeginPlay() {
     }
     FCoreDelegates::OnEnginePreExit.AddUObject(this, &AFormulaTrialPawn::DrainRenderingForExit);
     if (FParse::Param(FCommandLine::Get(), TEXT("FFInputAudit"))) InputAudit = MakeUnique<FFDrivingAudit>();
-    const FString dataRoot = TEXT("Generated/Data");
+    const FString dataRoot = TEXT("Data");
     TArray<uint8> surfaceData;
     bool surfaceLoaded = true;
     for (int part = 0; part < 3; ++part) {
@@ -96,7 +96,7 @@ void AFormulaTrialPawn::BeginPlay() {
     }
     {
         TArray<uint8> nationalSurfaceData;
-        if (!FFileHelper::LoadFileToArray(nationalSurfaceData, *(FPaths::ProjectContentDir() / TEXT("Generated/Data/national_surface.bin"))) ||
+        if (!FFileHelper::LoadFileToArray(nationalSurfaceData, *(FPaths::ProjectContentDir() / TEXT("Data/national_surface.bin"))) ||
             !Simulation.LoadNationalSurface(std::span<const uint8>(nationalSurfaceData.GetData(), nationalSurfaceData.Num()))) {
             UE_LOG(LogTemp, Error, TEXT("Missing or invalid National pit surface. Restore the packaged circuit data."));
             FPlatformMisc::RequestExitWithStatus(false, 1);
@@ -116,9 +116,9 @@ void AFormulaTrialPawn::BeginPlay() {
     {
         TArray<uint8> pitData;
         TArray<uint8> pitBarriers;
-        if (!FFileHelper::LoadFileToArray(pitData, *(FPaths::ProjectContentDir() / TEXT("Generated/Data/pit_lane.bin"))) ||
+        if (!FFileHelper::LoadFileToArray(pitData, *(FPaths::ProjectContentDir() / TEXT("Data/pit_lane.bin"))) ||
             !Simulation.LoadPitLane(std::span<const uint8>(pitData.GetData(), pitData.Num())) ||
-            !FFileHelper::LoadFileToArray(pitBarriers, *(FPaths::ProjectContentDir() / TEXT("Generated/Data/pit_barriers.bin"))) ||
+            !FFileHelper::LoadFileToArray(pitBarriers, *(FPaths::ProjectContentDir() / TEXT("Data/pit_barriers.bin"))) ||
             !Simulation.LoadPitBarriers(std::span<const uint8>(pitBarriers.GetData(), pitBarriers.Num()))) {
             UE_LOG(LogTemp, Error, TEXT("Missing or invalid pit-lane data. Restore the packaged circuit data."));
             FPlatformMisc::RequestExitWithStatus(false, 1);
@@ -138,7 +138,7 @@ void AFormulaTrialPawn::BeginPlay() {
         return;
     }
     if (RacingDrive) {
-        if (!customLine) racingPath = FPaths::ProjectContentDir() / TEXT("AI/silverstone.ffline");
+        if (!customLine) racingPath = FPaths::ProjectContentDir() / TEXT("Data/silverstone.ffline");
         else if (FPaths::IsRelative(racingPath)) racingPath =
             FPlatformMisc::GetEnvironmentVariable(TEXT("FF_REPO_ROOT")) / racingPath;
         FString contents;
@@ -193,17 +193,17 @@ void AFormulaTrialPawn::BeginPlay() {
 }
 
 void AFormulaTrialPawn::LoadCarVisuals() {
-    Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Car/Body.Body")));
-    FullDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Driver/Driver.Driver"));
-    CockpitDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Generated/Driver/DriverCockpit.DriverCockpit"));
+    Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Car/Body.Body")));
+    FullDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Driver/Driver.Driver"));
+    CockpitDriver = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Driver/DriverCockpit.DriverCockpit"));
     Driver->SetStaticMesh(FullDriver);
     const TCHAR* names[] = {TEXT("WheelFL"), TEXT("WheelFR"), TEXT("WheelRL"), TEXT("WheelRR")};
     FString mounts;
-    FFileHelper::LoadFileToString(mounts, *(FPaths::ProjectContentDir() / TEXT("Generated/Data/wheel_mounts.csv")));
+    FFileHelper::LoadFileToString(mounts, *(FPaths::ProjectContentDir() / TEXT("Data/wheel_mounts.csv")));
     TArray<FString> lines;
     mounts.ParseIntoArrayLines(lines);
     for (int32 index = 0; index < Wheels.Num(); ++index) {
-        const FString path = FString::Printf(TEXT("/Game/Generated/Car/%s.%s"), names[index], names[index]);
+        const FString path = FString::Printf(TEXT("/Game/Car/%s.%s"), names[index], names[index]);
         Wheels[index]->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *path));
         if (lines.IsValidIndex(index)) {
             TArray<FString> values;
@@ -213,7 +213,7 @@ void AFormulaTrialPawn::LoadCarVisuals() {
         WheelRestMounts.Add(Wheels[index]->GetRelativeLocation());
     }
     FString supportText;
-    if (FFileHelper::LoadFileToString(supportText, *(FPaths::ProjectContentDir() / TEXT("Generated/Data/body_support.csv")))) {
+    if (FFileHelper::LoadFileToString(supportText, *(FPaths::ProjectContentDir() / TEXT("Data/body_support.csv")))) {
         TArray<FString> supports;
         supportText.ParseIntoArrayLines(supports);
         for (const FString& line : supports) {

@@ -16,29 +16,30 @@ build-backend = "hatchling.build"
 packages = ["src/racing"]
 
 [project.scripts]
-racing-ai = "racing.algorithms.hill_climb.cli:main"
+racing-ai = "racing.helpers.cli:main"
 racing-session = "racing.helpers.session:main"
+hill-climb = "racing.algorithms.hill_climb:main"
 
 [tool.uv]
-cache-dir = "build/python/cache"
+cache-dir = "Build/python/cache"
 python-downloads = "never"
 
 [tool.mypy]
 strict = true
 mypy_path = "src"
-cache_dir = "build/python/mypy"
+cache_dir = "Build/python/mypy"
 
 [tool.ruff]
-cache-dir = "build/python/ruff"
+cache-dir = "Build/python/ruff"
 line-length = 110
 
 [tool.taskipy.tasks]
 check = "mypy src && ruff check src && pytest -q src/tests"
-race = "python -m racing.helpers.session"
-train = "python -m racing.algorithms.hill_climb.cli train"
-evaluate = "python -m racing.algorithms.hill_climb.cli evaluate"
+race = "hill-climb"
+train = "python -m racing.helpers.cli train"
+evaluate = "python -m racing.helpers.cli evaluate"
 
 [tool.pytest.ini_options]
 testpaths = ["src/tests"]
-cache_dir = "build/python/pytest"
-addopts = "--basetemp=build/python/pytest-tmp"
+cache_dir = "Build/python/pytest"
+addopts = "--basetemp=Build/python/pytest-tmp"

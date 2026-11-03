@@ -18,7 +18,7 @@ esac
 original_home="$HOME"
 engine_root="${UE_ROOT:-$(dirname "$repo_root")/Unreal}"
 project="$repo_root/FormulaForge.uproject"
-local_root="$repo_root/build/unreal"
+local_root="$repo_root/Build/unreal"
 minimum_free_bytes=$((10 * 1024 * 1024 * 1024))
 minimum_job_bytes=1000000000
 maximum_job_bytes=4000000000
@@ -45,7 +45,8 @@ if ! command -v bwrap >/dev/null; then
     echo "Bubblewrap is required to keep Unreal writes inside this project." >&2
     exit 1
 fi
-mkdir -p "$local_root"/{home,cache,config,data,state,tmp,logs,ddc,shaders,dotnet,nuget,engine-saved,engine-build/BuildCookRun}
+mkdir -p "$local_root"/{home,cache,config,data,state,tmp,logs,shaders,dotnet,nuget,engine-saved,engine-build/BuildCookRun} "$repo_root/Build"/{Intermediate,Saved,DerivedDataCache} "$repo_root/Binaries"
+if [[ "$1" == python-env ]]; then mkdir -p "$repo_root/.venv"; fi
 exec 9>"$local_root/operation.lock"
 if ! flock -n 9; then
     echo "Another Unreal operation is using this project." >&2
@@ -68,15 +69,16 @@ export UBA_ROOT="$local_root/uba"
 export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 export UE_USE_SYSTEM_DOTNET=0
 export PYTHONDONTWRITEBYTECODE=1
-export UV_CACHE_DIR="$repo_root/build/python/cache"
-export UV_PYTHON_INSTALL_DIR="$repo_root/build/python/python"
+export UV_CACHE_DIR="$repo_root/Build/python/cache"
+export UV_PYTHON_INSTALL_DIR="$repo_root/Build/python/python"
 export UV_PROJECT_ENVIRONMENT="$repo_root/.venv"
 export UV_PYTHON_DOWNLOADS=never
-export HYPOTHESIS_STORAGE_DIRECTORY="$repo_root/build/python/hypothesis"
+export UV_LINK_MODE=copy
+export HYPOTHESIS_STORAGE_DIRECTORY="$repo_root/Build/python/hypothesis"
 export UE_PYTHONPATH="$repo_root/tools"
 export SDL_GAMECONTROLLERCONFIG="${SDL_GAMECONTROLLERCONFIG:-}"
 export XAUTHORITY="${XAUTHORITY:-$original_home/.Xauthority}"
-common_args=("-UserDir=$local_root/home/" "-ShaderWorkingDir=$local_root/shaders/" -DDC=InstalledNoZenLocalFallback -NoSharedDDC "-LocalDataCachePath=$local_root/ddc" -SCCProvider=None -NoSplash -NoSound -NoCrashDialog -NoAnalytics -notraceserver -unattended)
+common_args=("-UserDir=$repo_root/Build/" "-ShaderWorkingDir=$local_root/shaders/" -DDC=InstalledNoZenLocalFallback -NoSharedDDC "-LocalDataCachePath=$repo_root/Build/DerivedDataCache" -SCCProvider=None -NoSplash -NoSound -NoCrashDialog -NoAnalytics -notraceserver -unattended)
 guard_cpu_properties=()
 case "${1:-help}" in
     game-build|native|python-env) guard_cpu_properties=(-p CPUQuota=100%) ;;
@@ -123,16 +125,32 @@ run_guarded() {
     if [[ -d "$engine_root/Engine/Saved" ]]; then
         engine_mounts+=(--bind "$local_root/engine-saved" "$engine_root/Engine/Saved")
     fi
+    # Unreal's fixed project paths exist only inside this mount namespace.
+    # Their backing directories are all under the single physical Build folder.
+    local project_mounts=(--tmpfs "$repo_root")
+    local project_fds=() entry_name mount_fd
+    for entry in "$repo_root"/* "$repo_root"/.[!.]* "$repo_root"/..?*; do
+        [[ -e "$entry" ]] || continue
+        exec {mount_fd}<"$entry"
+        project_fds+=("$mount_fd")
+        project_mounts+=(--bind-fd "$mount_fd" "$entry")
+    done
+    for entry_name in Intermediate Saved DerivedDataCache; do
+        exec {mount_fd}<"$repo_root/Build/$entry_name"
+        project_fds+=("$mount_fd")
+        project_mounts+=(--bind-fd "$mount_fd" "$repo_root/$entry_name")
+    done
     setsid systemd-run --user --scope --quiet --collect --unit="$unit" \
         -p "MemoryMax=$job_limit" \
         -p MemorySwapMax=0 -p OOMPolicy=kill "${guard_cpu_properties[@]}" \
         bwrap --die-with-parent --unshare-pid "${network_args[@]}" --ro-bind / / --dev-bind /dev /dev --proc /proc \
-        --bind "$repo_root" "$repo_root" --setenv HOME "$local_root/home" \
+        "${project_mounts[@]}" --setenv HOME "$local_root/home" \
         "${engine_mounts[@]}" \
         --bind "$local_root/tmp" /tmp --bind "$local_root/tmp" /var/tmp \
         --ro-bind-try /tmp/.X11-unix /tmp/.X11-unix \
-        -- "$@" &
+        --chdir "$repo_root" -- "$@" &
     local child_pid=$!
+    for mount_fd in "${project_fds[@]}"; do exec {mount_fd}<&-; done
     trap "stop_job '$unit' '$child_pid'" EXIT
     trap "stop_job '$unit' '$child_pid'; exit 130" INT TERM
     local started=$SECONDS next_disk_check=0 used_bytes machine_bytes
@@ -148,7 +166,7 @@ run_guarded() {
         fi
         if ((SECONDS >= next_disk_check)); then
             available_bytes="$(df -B1 --output=avail "$repo_root" | tail -1 | tr -d ' ')"
-            used_bytes="$({ du -s -B1 "$local_root" "$repo_root/Content" || true; } | awk '{total += $1} END {printf "%.0f", total}')"
+            used_bytes="$({ du -s -B1 "$repo_root/Build" "$repo_root/Binaries" "$repo_root/Content" || true; } | awk '{total += $1} END {printf "%.0f", total}')"
             next_disk_check=$((SECONDS + 5))
             if ((available_bytes < minimum_free_bytes || used_bytes > 35 * 1024 * 1024 * 1024)); then
                 echo "Unreal operation stopped by disk guard: preserve 10 GiB free; experiment budget 35 GiB." >&2
@@ -163,6 +181,7 @@ run_guarded() {
     local status=0
     wait "$child_pid" || status=$?
     trap - INT TERM EXIT
+    find "$repo_root/Content/Collections" "$repo_root/Content/Developers" -depth -type d -empty -delete 2>/dev/null || true
     return "$status"
 }
 
@@ -174,19 +193,19 @@ case "${1:-help}" in
   ;;
  python)
   script="$(realpath "$2")"
-  run_guarded env "UE-LocalDataCachePath=$local_root/ddc" UE-SharedDataCachePath=None "$engine_root/Engine/Binaries/Linux/UnrealEditor-Cmd" "$project" "${common_args[@]}" -run=pythonscript "-script=$script" -NullRHI -nosplash "-abslog=$local_root/logs/python.log" "${@:3}"
+  run_guarded env "UE-LocalDataCachePath=$repo_root/Build/DerivedDataCache" UE-SharedDataCachePath=None "$engine_root/Engine/Binaries/Linux/UnrealEditor-Cmd" "$project" "${common_args[@]}" -run=pythonscript "-script=$script" -NullRHI -nosplash "-abslog=$local_root/logs/python.log" "${@:3}"
   ;;
  package)
   export uebp_EngineSavedFolder="$local_root/engine-saved/AutomationTool"
   export uebp_LogFolder="$local_root/logs/uat"
   export uebp_FinalLogFolder="$local_root/logs/uat"
   minimum_job_bytes=2000000000
-  run_guarded env "UE-LocalDataCachePath=$local_root/ddc" UE-SharedDataCachePath=None bash "$engine_root/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun "-project=$project" -noP4 -platform=Linux -clientconfig=Development -build -cook -stage -pak -iostore -compressed -unattended -utf8output -nocompileuat -nodebuginfo "-stagingdirectory=$local_root/package" "-ubtargs=-MaxParallelActions=1 -NoUBA -UBAStoreCapacityGb=2 -UBAMaxWorkers=1 -UBAHost=127.0.0.1" "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$local_root/ddc\" -ShaderWorkingDir=\"$local_root/shaders/\" -abslog=\"$local_root/logs/cook.log\" -NoLogTimes" "${@:2}"
+  run_guarded env "UE-LocalDataCachePath=$repo_root/Build/DerivedDataCache" UE-SharedDataCachePath=None bash "$engine_root/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun "-project=$project" -noP4 -platform=Linux -clientconfig=Development -build -cook -stage -pak -iostore -compressed -unattended -utf8output -nocompileuat -nodebuginfo "-stagingdirectory=$repo_root/Binaries/Package" "-ubtargs=-MaxParallelActions=1 -NoUBA -UBAStoreCapacityGb=2 -UBAMaxWorkers=1 -UBAHost=127.0.0.1" "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$repo_root/Build/DerivedDataCache\" -ShaderWorkingDir=\"$local_root/shaders/\" -abslog=\"$local_root/logs/cook.log\" -NoLogTimes" "${@:2}"
   if grep -Eq 'Failed to compile Material|ShaderCompileWorker.*crash|Fatal error:' "$local_root/logs/cook.log"; then echo "Cook has shader errors" >&2; exit 1; fi
-  (cd "$repo_root" && sha256sum src/racing/helpers/bridge.cpp src/racing/helpers/bridge.hpp Source/FormulaForge/FFGame.cpp Source/FormulaForge/FFGame.h Source/FormulaForge/FFTrialHUD.cpp) > "$local_root/package/python-bridge.sha256"
+  (cd "$repo_root" && sha256sum src/racing/helpers/bridge.cpp src/racing/helpers/bridge.hpp Source/FormulaForge/FFGame.cpp Source/FormulaForge/FFGame.h Source/FormulaForge/FFTrialHUD.cpp) > "$repo_root/Binaries/Package/python-bridge.sha256"
   ;;
  run)
-  game="$local_root/package/Linux/FormulaForge/Binaries/Linux/FormulaForge"
+  game="$repo_root/Binaries/Package/Linux/FormulaForge/Binaries/Linux/FormulaForge"
   if [[ ! -x "$game" ]]; then echo "Run make package first." >&2; exit 1; fi
   run_guarded "$game" "${common_args[@]}" -SaveToUserDir -ResX=1600 -ResY=900 "-abslog=$local_root/logs/game.log" "${@:2}"
 

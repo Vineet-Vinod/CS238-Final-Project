@@ -27,8 +27,8 @@ class RaceConfig(BaseModel):
     mode: Literal["headless", "live"] = "headless"
     seed: int = Field(default=42, ge=0, le=4294967295)
     seconds: float = Field(default=900, gt=0, le=43200)
-    output: Path = ROOT / "build/racing/session"
-    data: Path = ROOT / "Content/Generated/Data"
+    output: Path = ROOT / "Build/racing/session"
+    data: Path = ROOT / "Content/Data"
     collisions: Literal["dnf", "ghost"] = "dnf"
     fail_on_invalid: bool = False
     opponent_range: float = Field(default=200, gt=0, le=10000)
@@ -37,7 +37,7 @@ class RaceConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_race(self) -> Self:
-        self.output.resolve().relative_to(ROOT)
+        self.output.resolve().relative_to(ROOT / "Build")
         names = [racer.name for racer in self.racers]
         if len(names) != len(set(names)):
             raise ValueError("Racer names must be unique")
