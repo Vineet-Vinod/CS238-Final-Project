@@ -93,26 +93,7 @@ inline AuthoredBarrierHit firstAuthoredBarrierHit(
 }
 
 // Conservative rectangle separation for telemetry; the minimum is over real walls.
-inline float authoredBarrierClearance(std::span<const AuthoredBarrierSegment> walls,
-    Vec2 position, Vec2 forward, float halfLength, float halfWidth, float bottom, float height) {
-    float nearest = std::numeric_limits<float>::max();
-    const Vec2 lateral{-forward.y,forward.x};
-    for (const auto& wall:walls) {
-        if (bottom+height<wall.bottom || bottom>wall.top) continue;
-        const Vec2 tangent=normalize(wall.b-wall.a), normal{-tangent.y,tangent.x};
-        const Vec2 delta=position-(wall.a+wall.b)*.5f;
-        float gap=-std::numeric_limits<float>::max();
-        for (Vec2 axis:std::array<Vec2,4>{normal,tangent,forward,lateral}) {
-            const float extent=halfLength*std::abs(dot(forward,axis))+
-                halfWidth*std::abs(dot(lateral,axis))+
-                length(wall.b-wall.a)*.5f*std::abs(dot(tangent,axis))+
-                wall.halfThickness*std::abs(dot(normal,axis));
-            gap=std::max(gap,std::abs(dot(delta,axis))-extent);
-        }
-        nearest=std::min(nearest,gap);
-    }
-    return nearest;
-}
+
 
 inline bool insideAuthoredSurface(Vec2 p, const AuthoredSurfaceTriangle& t) {
     if (p.x < std::min({t.a.x,t.b.x,t.c.x}) || p.x > std::max({t.a.x,t.b.x,t.c.x}) ||

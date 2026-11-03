@@ -64,8 +64,8 @@ int main() {
     passed &= Check(std::isfinite(control.steer) && std::abs(control.steer) <= 1.0f &&
         control.throttle >= 0.0f && control.throttle <= 1.0f && control.brake >= 0.0f && control.brake <= 1.0f,
         "driver emits bounded ordinary controls");
-    passed &= Check(control.forwardSpeedLimitExtra == 0.0f && !control.drift && !control.shiftUpPressed && !control.shiftDownPressed,
-        "driver cannot add speed, drift boost or mutate transmission state");
+    passed &= Check(control.forwardSpeedLimitExtra == 0.0f && !control.shiftUpPressed && !control.shiftDownPressed,
+        "driver cannot add speed or mutate transmission state");
     passed &= Check(vehicle.forwardSpeed == 50.0f && vehicle.vel.y == 50.0f && vehicle.heading == kPi * 0.5f,
         "requesting controls does not alter vehicle state");
     std::cout << "Racing line geometry, closed loop, model validation, bounded controls: " << (passed ? "PASS" : "FAIL") << '\n';

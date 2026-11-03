@@ -44,7 +44,6 @@ ArcadeVehicleConfig SilverstoneTuning() {
     config.reverseAcceleration *= accelerationScale;
     config.wheelbase = 83.6f * 0.65f;
     config.wheelRadius = 18.4f * 0.52f;
-    config.driftGripAcceleration *= 1.05f * 0.96f * accelerationScale;
     config.maxSteerLowSpeed = 0.32f;
     config.maxSteerHighSpeed = 0.075f;
     config.maxYawRateLowSpeed = 1.55f;
@@ -52,7 +51,6 @@ ArcadeVehicleConfig SilverstoneTuning() {
     config.steerResponse *= pace * 0.90f;
     config.steerReturnResponse *= pace * 1.08f;
     config.yawResponseGrip *= pace;
-    config.yawResponseExit *= pace;
     config.lateralGripResponse *= pace;
     config.brakeLoadResponse = 20.0f;
     config.brakeReleaseResponse = 24.0f;
@@ -67,9 +65,6 @@ ArcadeVehicleConfig SilverstoneTuning() {
     config.downforceGripGain = 1.65f;
     config.tireLimitedYawScale = 0.97f;
     config.accelerationGripUsageScale = 0.82f;
-    config.driftMinEntrySpeed = config.maxForwardSpeed * 2.0f;
-    config.driftMinSustainSpeed = config.maxForwardSpeed * 2.0f;
-    config.boostAcceleration *= accelerationScale;
     config.gravity *= accelerationScale;
     config.landingImpulseDecay *= pace;
     config.maxBodyRoll *= 0.46f;
@@ -310,11 +305,9 @@ ArcadeSurface FFSimulation::Surface(const FFTrackProjection& projection) const {
     surface.rollingResistance = lerp(surface.rollingResistance, asphalt ? 2.0f : gravel ? 7.0f : 8.5f, loose);
     surface.steering = lerp(surface.steering, asphalt ? 0.88f : gravel ? 0.68f : 0.56f, loose);
     surface.maxSpeed = lerp(1.0f, asphalt ? 0.86f : gravel ? 0.62f : 0.52f, loose);
-    surface.driftCharge = lerp(lerp(1.0f, 0.48f, tires), asphalt ? 0.20f : 0.0f, loose);
     surface.bumpiness = lerp(tires * 0.10f, asphalt ? 0.14f : gravel ? 0.55f : 0.72f, loose);
     surface.groundElevation = Ground(vehicle.pos);
     surface.groundGrade = projection.grade;
-    surface.allowsDrift = loose < 0.20f;
     return surface;
 }
 
@@ -360,7 +353,6 @@ void FFSimulation::ResolveBarriers(Vec2 start) {
             vehicle.vel = tangent * (dot(vehicle.vel, tangent) * lerp(0.96f, 0.18f, incidence * incidence)) -
                 hit.normal * (normalSpeed * lerp(0.06f, 0.015f, incidence));
             vehicle.yawRate *= lerp(0.92f, 0.84f, incidence);
-            vehicle.contactTimer = std::max(vehicle.contactTimer, 0.18f);
         }
     }
     vehicle.pos = end;
