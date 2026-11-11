@@ -19,6 +19,7 @@ packages = ["src/racing"]
 racing-ai = "racing.helpers.cli:main"
 racing-session = "racing.helpers.session:main"
 hill-climb = "racing.algorithms.hill_climb:main"
+catch-up = "racing.algorithms.catch_up:main"
 
 [tool.uv]
 cache-dir = "Build/python/cache"
