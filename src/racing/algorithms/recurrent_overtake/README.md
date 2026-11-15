@@ -75,3 +75,15 @@ uv run --no-sync python -m racing.algorithms.recurrent_overtake race --checkpoin
 Choose a fresh output directory for each full race. On the first baseline run, all three tactical
 hand-coded drivers completed three laps without contact or retirement. This validates the baseline
 integration; trained-policy full-race behavior still awaits a trained checkpoint.
+
+After both learned evaluations finish, produce the descriptive memory comparison:
+
+```sh
+uv run --no-sync python -m racing.algorithms.recurrent_overtake.comparison --dqn Build/racing/recurrent_overtake/evaluation/dqn --drqn Build/racing/recurrent_overtake/evaluation/drqn --output Build/racing/recurrent_overtake/comparison
+```
+
+The comparison checks checkpoint training provenance and identical per-episode scenarios before
+writing JSON and a short report. It refuses incomplete evaluations or different training settings,
+seeds or episode budgets. Use evaluations produced by the current version, which records training
+provenance in `results.json`. Synthetic unit-test fixtures exercise these guards; they are not pilot
+results. Actual neural comparison results remain pending dependency installation and training.

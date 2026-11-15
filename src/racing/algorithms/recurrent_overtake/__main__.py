@@ -120,6 +120,7 @@ def main() -> None:
     episodes = []
     label = args.policy if args.command == 'baseline' else args.model
     selector: Selector
+    provenance: dict[str, Any] = {}
     for index, scenario in enumerate(scenarios['evaluation']):
         if args.command == 'evaluate':
             if args.checkpoint is None:
@@ -129,6 +130,7 @@ def main() -> None:
             loaded = load_policy(args.checkpoint, scenario.seed)
             if loaded.network.model != args.model:
                 parser.error('--model differs from checkpoint model')
+            provenance = loaded.training
             selector = loaded
         else:
             selector = baseline(args.policy, scenario.seed)
@@ -137,7 +139,7 @@ def main() -> None:
         write_json(args.output / label / f'episode-{index:03d}.json', asdict(episode))
         print(f'{label} {index + 1}/{len(scenarios["evaluation"])} '
               f'clean={episode.clean_pass} contact={episode.contact} off_track={episode.off_track}', flush=True)
-    report = {'policy': label, 'summary': summary(episodes),
+    report = {'policy': label, 'training': provenance, 'summary': summary(episodes),
               'by_defender': {kind: summary([e for e in episodes if e.scenario.defender == kind])
                               for kind in ('hold', 'protect_left', 'protect_right', 'reactive')},
               'wall_seconds': time.monotonic() - started}

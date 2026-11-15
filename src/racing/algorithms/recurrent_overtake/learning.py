@@ -7,7 +7,7 @@ from collections import deque
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import torch
 from torch import Tensor, nn
@@ -65,6 +65,7 @@ class Policy:
         self.epsilon = epsilon
         self.hidden: Hidden = None
         self.counts = [0] * 4
+        self.training: dict[str, Any] = {}
 
     def __call__(self, observation: list[float], mask: tuple[bool, bool, bool, bool]) -> int:
         valid = [i for i, allowed in enumerate(mask) if allowed]
@@ -165,4 +166,7 @@ def load_policy(path: Path, seed: int = 0) -> Policy:
     network = Network(TrainingConfig(**checkpoint['config']))
     network.load_state_dict(checkpoint['network'])
     network.eval()
-    return Policy(network, seed)
+    policy = Policy(network, seed)
+    policy.training = {key: checkpoint[key] for key in
+                       ('config', 'episodes', 'scenarios', 'controller', 'gamma', 'feature_encoding', 'actions')}
+    return policy
