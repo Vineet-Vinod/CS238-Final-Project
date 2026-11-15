@@ -42,7 +42,7 @@ def encounter(scenario, label, checkpoint, jt):
                         fail_on_invalid=True, telemetry=False)
     with RaceEnvironment(config) as env:
         attacker, defender = env.racers
-        warm = TacticalDriver(attacker.simulator, Settings(pace=scenario.pace))
+        warm = TacticalDriver(attacker.simulator, Settings(version=1, pace=scenario.pace, headway=0.65, lateral_speed=1.5, pass_offset=3.0))
         attacker.driver = warm
         defender.driver = ScriptedDefender(defender.simulator, scenario.defender, scenario.pace)
         for racer, station in ((attacker, scenario.station), (defender, scenario.station + scenario.gap)):
@@ -106,6 +106,8 @@ def main():
     parser.add_argument('--revision', default='origin/feat/rl-overtake')
     parser.add_argument('--manifest', type=Path, default=ROOT / 'Build/racing/recurrent_overtake/pilot/scenarios.json')
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--checkpoint-root', type=Path, default=ROOT / 'Build/racing/recurrent_overtake')
+    parser.add_argument('--seeds', type=int, nargs=2, default=(238, 239))
     args = parser.parse_args()
     args.output.resolve().relative_to(ROOT / 'Build')
     args.output.mkdir(parents=True, exist_ok=True)
@@ -115,9 +117,9 @@ def main():
     manifest_bytes = args.manifest.read_bytes()
     (args.output / 'scenarios.json').write_bytes(manifest_bytes)
     scenarios = [Scenario(**s) for s in json.loads(manifest_bytes)['evaluation']]
-    root = ROOT / 'Build/racing/recurrent_overtake'
+    root = args.checkpoint_root
     policies = [('jt-capped', None), ('jt-default', None)]
-    for seed, suffix in ((238, ''), (239, '-seed239')):
+    for seed, suffix in ((args.seeds[0], ''), (args.seeds[1], f'-seed{args.seeds[1]}')):
         for model in ('dqn', 'drqn'):
             policies.append((f'{model}-{seed}', root / f'pilot-{model}{suffix}-200/checkpoint.pt'))
     results = {}

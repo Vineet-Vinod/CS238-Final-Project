@@ -1,5 +1,7 @@
 # Independent recurrent overtaking pilot: measured results
 
+Historical version-1 results. For the current controller, see [CONTROLLER_V2.md](CONTROLLER_V2.md).
+
 Implemented and run on Python 3.12.14, PyTorch 2.15.0, macOS ARM64. The simulator and native physics were not changed. The code uses only shared racing helpers and this algorithm directory.
 
 ## Finding

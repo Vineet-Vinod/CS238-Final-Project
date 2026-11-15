@@ -41,3 +41,14 @@ def test_training_changes_weights_and_checkpoint_roundtrip(model: Literal["dqn",
         chosen = restored(transition.observation, transition.mask)
         assert original(transition.observation, transition.mask) == chosen
         assert transition.mask[chosen]
+
+
+def test_checkpoint_rejects_controller_from_older_revision(tmp_path: Path) -> None:
+    learner = Learner(TrainingConfig())
+    path = tmp_path / 'checkpoint.pt'
+    learner.save(path, [], 0)
+    checkpoint = torch.load(path, weights_only=True)
+    checkpoint['controller'].pop('version')
+    torch.save(checkpoint, path)
+    with pytest.raises(ValueError, match='controller'):
+        load_policy(path)

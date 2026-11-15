@@ -1,6 +1,8 @@
 # Independent recurrent overtaking pilot
 
 An independent tactical DQN/DRQN experiment using only shared `racing.helpers` utilities.
+The current controller is **version 2**; see [CONTROLLER_V2.md](CONTROLLER_V2.md) for the substantial passing improvement, fresh held-out results and reproduction commands. The earlier `REPORT.md` and `JT_COMPARISON.md` describe version 1. Old checkpoints require their original controller source.
+
 The learning policy chooses `follow`, `prepare`, `pass_left`, or `pass_right`; a racing-line
 controller executes steering and pedals at 120 Hz. See `IMPLEMENTATION_PLAN.md` for the research
 question and `REPORT.md` for measured results and limitations.
@@ -23,7 +25,7 @@ not frozen by this macOS snapshot. NumPy and Gymnasium are not used by this impl
 ## Reproduce the pilot
 
 All outputs must be under ignored `Build/`. Use fresh training/race directories; training refuses
-to overwrite an existing checkpoint. Create one manifest and use it for every model and baseline:
+to overwrite an existing checkpoint. The commands below illustrate the original pilot layout. For a new development/evaluation split, use the version-2 manifest recipe in `CONTROLLER_V2.md`. Create one manifest and use it for every model and baseline:
 
 ```sh
 uv run --no-sync python -m racing.algorithms.recurrent_overtake manifest --output Build/racing/recurrent_overtake/pilot
@@ -43,14 +45,14 @@ It does not make a statistical significance claim.
 
 ## Controller and data
 
-`Settings` holds the frozen controller configuration: 0.9 attacker pace, 3 m pass offsets,
-1.5 m/s lateral target ramp, 1.5 s commitment, 12 s timeout and 9 m pass clearance. Track-room masks,
+`Settings` holds the current controller configuration: 0.9 attacker pace, 3.2 m nominal passing clearance,
+3 m/s lateral design rate, persistent passing options, 12 s timeout and 9 m merge clearance. Track-room masks,
 following/braking guards and abort/merge behavior remain shared across all selectors. Commitment
 is represented in the valid-action mask. The controller checks all visible opponents for braking;
 the learned tactic features describe the first visible opponent. Multi-car deployment is therefore
 a limited integration demonstration beyond the two-car training task.
 
-Each encounter begins with eight seconds of equal-pace warmup. Tactical decisions then occur every
+Each encounter begins with eight seconds of equal-pace warmup using the frozen original controller; the attacker then switches to version 2. Scripted defenders retain version-1 control. Tactical decisions then occur every
 60 physics steps (0.5 s). The collector records bounded episodes of observation, mask, chosen action,
 discounted reward, duration, next observation/mask and terminal status. Reward is 0.1 times relative
 progress minus 0.02 per simulated second, plus 10 for a clean pass or minus 20 for contact/off-track.

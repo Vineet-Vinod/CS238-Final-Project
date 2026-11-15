@@ -4,7 +4,7 @@ import json
 import math
 import random
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from racing.algorithms.recurrent_overtake import (
@@ -67,6 +67,7 @@ class Episode:
     steps: int
     aborts: int
     failure: str
+    diagnostics: dict[str, int] = field(default_factory=dict)
 
 
 def manifest(seed: int = 238, count: int = 24) -> dict[str, list[Scenario]]:
@@ -112,7 +113,8 @@ def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
                         fail_on_invalid=True, telemetry=False)
     with RaceEnvironment(config) as env:
         attacker, defender = env.racers
-        driver = TacticalDriver(attacker.simulator, Settings(pace=scenario.pace))
+        # Keep the original warmup controller fixed across revisions: isolate post-warmup execution.
+        driver = TacticalDriver(attacker.simulator, Settings(version=1, pace=scenario.pace, headway=0.65))
         opponent = ScriptedDefender(defender.simulator, scenario.defender, scenario.pace)
         attacker.driver, defender.driver = driver, opponent
         for racer, station in ((attacker, scenario.station), (defender, scenario.station + scenario.gap)):
@@ -125,7 +127,8 @@ def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
                                any(not r.state.on_track for r in env.racers),
                                attacker.distance - defender.distance, env.steps * DT, env.steps,
                                driver.abort_count, "warmup:" + (attacker.failure or defender.failure))
-        driver.pace = 0.9
+        driver = TacticalDriver(attacker.simulator)
+        attacker.driver = driver
         encoder = Features()
         observation = env.observations()["attacker"]
         features = encoder.encode(observation, driver)
@@ -153,10 +156,13 @@ def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
                 passed |= lead >= driver.settings.clearance
                 failure = attacker.failure or defender.failure
                 # Continue until the merge completes; a momentary lead is not a clean pass.
-                terminal = bool(failure) or env.done or (lead >= driver.settings.clearance and abs(driver.offset) < 0.15)
+                terminal = bool(failure) or env.done or (lead >= driver.settings.clearance and abs(driver.offset) < 0.15
+                            and abs(attacker.state.lane - driver.node(attacker.state.station).offset) <= 1.0)
                 if terminal:
                     break
-            clean = lead >= driver.settings.clearance and not contact and not off_track and not failure and abs(driver.offset) < 0.15
+            clean = (lead >= driver.settings.clearance and not contact and not off_track and not failure
+                     and abs(driver.offset) < 0.15
+                     and abs(attacker.state.lane - driver.node(attacker.state.station).offset) <= 1.0)
             if terminal:
                 reward += GAMMA ** ((steps - 1) / DECISION_STEPS) * (
                     10.0 * clean - 20.0 * (contact or off_track))
@@ -168,7 +174,7 @@ def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
                 break
         return Episode(scenario, transitions, clean,
                        passed, contact, off_track, attacker.distance - defender.distance - origin,
-                       (env.steps - start) * DT, env.steps, driver.abort_count, failure)
+                       (env.steps - start) * DT, env.steps, driver.abort_count, failure, driver.diagnostics)
 
 
 def main() -> None:

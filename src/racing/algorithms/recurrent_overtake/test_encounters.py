@@ -1,10 +1,12 @@
 """Contract checks for data collection before learning is introduced."""
 from dataclasses import replace
+from itertools import pairwise
 
 from racing.algorithms.recurrent_overtake import Features, TacticalDriver
 from racing.algorithms.recurrent_overtake.encounters import Scenario, baseline, manifest, run_encounter
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
 from racing.helpers.environment import RaceEnvironment
+from racing.helpers.racing_dataclasses import Observation
 from racing.helpers.simulator import Simulator
 
 
@@ -49,13 +51,20 @@ def test_collector_is_deterministic_and_ends_episode() -> None:
 
 
 def test_commitment_mask_and_abort_override() -> None:
-    with RaceEnvironment(RaceConfig(racers=(DriverConfig(name='one', algorithm='brake'),))) as env, \
+    with RaceEnvironment(RaceConfig(racers=(DriverConfig(name='one', algorithm='brake'),
+                                            DriverConfig(name='two', algorithm='brake')))) as env, \
             Simulator(ROOT / 'Content/Data') as sim:
         driver = TacticalDriver(sim)
-        observation = env.observations()['one']
+        observation = env.observations()['two']
+
+        def at_station(station: int) -> Observation:
+            return replace(observation, ego=replace(observation.ego, station=float(station)),
+                           opponents=(replace(observation.opponents[0], state=replace(
+                               observation.opponents[0].state, station=float(station + 30))),))
+
         # Find actual track room for a passing action, rather than assuming one at the start gate.
         for station in range(0, 5800, 10):
-            candidate = replace(observation, ego=replace(observation.ego, station=float(station)))
+            candidate = at_station(station)
             mask = driver.mask(candidate)
             if mask[2]:
                 observation = candidate
@@ -66,7 +75,7 @@ def test_commitment_mask_and_abort_override() -> None:
         assert driver.decision_mask(observation) == (False, False, True, False)
         assert driver.select(3, observation) == 2
         for station in range(0, 5800, 10):
-            candidate = replace(observation, ego=replace(observation.ego, station=float(station)))
+            candidate = at_station(station)
             if not driver.mask(candidate)[2]:
                 driver.act(candidate)
                 assert driver.tactic == 0
@@ -74,3 +83,50 @@ def test_commitment_mask_and_abort_override() -> None:
                 break
         else:
             raise AssertionError('No blocked left corridor')
+
+
+def test_spatial_path_has_smooth_endpoints_across_lap_boundary() -> None:
+    with RaceEnvironment(RaceConfig(racers=(DriverConfig(name='one', algorithm='brake'),))) as env, \
+            Simulator(ROOT / 'Content/Data') as sim:
+        driver = TacticalDriver(sim)
+        observation = env.observations()['one']
+        station = observation.ego.lap_length - 10
+        observation = replace(observation, ego=replace(observation.ego, station=station, speed=60.0))
+        driver.plan_target(2.8, observation)
+        length = driver._path_length
+        assert driver.path_offset(station) == 0
+        assert abs(driver.path_offset((station + length) % observation.ego.lap_length) - 2.8) < 1e-9
+        for boundary in (station, station + length):
+            assert abs(driver.path_offset(boundary + .01) - driver.path_offset(boundary - .01)) < 1e-6
+        offsets = [driver.path_offset(station + length * i / 100) for i in range(101)]
+        assert all(a <= b + 1e-9 for a, b in pairwise(offsets))
+
+
+def test_no_opponent_disables_passes_and_does_not_swerve() -> None:
+    with RaceEnvironment(RaceConfig(racers=(DriverConfig(name='one', algorithm='brake'),))) as env, \
+            Simulator(ROOT / 'Content/Data') as sim:
+        driver = TacticalDriver(sim)
+        observation = env.observations()['one']
+        assert driver.mask(observation) == (True, True, False, False)
+        assert driver.select(2, observation) == 0
+        driver.act(observation)
+        assert driver.offset == 0
+
+
+def test_merge_waits_for_longitudinal_clearance() -> None:
+    with RaceEnvironment(RaceConfig(racers=(DriverConfig(name='one', algorithm='brake'),
+                                            DriverConfig(name='two', algorithm='brake')))) as env, \
+            Simulator(ROOT / 'Content/Data') as sim:
+        driver = TacticalDriver(sim)
+        observation = env.observations()['one']
+        other = replace(observation.opponents[0], state=replace(observation.opponents[0].state,
+                                                               station=observation.ego.station))
+        driver.offset = driver._path_origin = driver._path_end = 3.0
+        driver.merging = True
+        observation = replace(observation, opponents=(other,))
+        driver.act(observation)
+        assert driver._path_end == 3.0
+        cleared = replace(other, state=replace(other.state, station=observation.ego.station - 12))
+        driver.act(replace(observation, opponents=(cleared,)))
+        assert driver._path_end == 0.0
+        assert driver.offset == 3.0  # The return path starts smoothly rather than jumping lanes.

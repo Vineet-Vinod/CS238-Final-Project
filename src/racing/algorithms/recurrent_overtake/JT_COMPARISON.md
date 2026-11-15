@@ -1,5 +1,7 @@
 # External comparison with JT's tabular policy
 
+Historical version-1 results. For the current controller, see [CONTROLLER_V2.md](CONTROLLER_V2.md).
+
 JT's packaged driving system was substantially better at overtaking in this benchmark, including when its attack/pass pace was capped at 0.9. It also had substantially more contact episodes. Our neural systems remained conservative and rarely passed.
 
 ## Method
