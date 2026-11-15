@@ -1,0 +1,178 @@
+"""Deterministic scenarios and episode-bounded tactical transition collection."""
+import argparse
+import json
+import random
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from racing.algorithms.recurrent_overtake import (
+    Defender,
+    Features,
+    ScriptedDefender,
+    Settings,
+    TacticalDriver,
+)
+from racing.helpers.config import ROOT, DriverConfig, RaceConfig
+from racing.helpers.environment import DT, RaceEnvironment
+
+DECISION_STEPS = 60
+GAMMA = 0.99
+Selector = Callable[[list[float], tuple[bool, bool, bool, bool]], int]
+
+
+@dataclass(frozen=True)
+class Scenario:
+    seed: int
+    station: float
+    gap: float
+    pace: float
+    defender: Defender
+    seconds: float = 65.0
+
+
+@dataclass(frozen=True)
+class Transition:
+    observation: list[float]
+    mask: tuple[bool, bool, bool, bool]
+    action: int
+    reward: float
+    duration: float
+    next_observation: list[float]
+    next_mask: tuple[bool, bool, bool, bool]
+    terminal: bool
+
+
+@dataclass
+class Episode:
+    scenario: Scenario
+    transitions: list[Transition]
+    clean_pass: bool
+    any_pass: bool
+    contact: bool
+    off_track: bool
+    relative_gain: float
+    seconds: float
+    steps: int
+    aborts: int
+    failure: str
+
+
+def manifest(seed: int = 238, count: int = 24) -> dict[str, list[Scenario]]:
+    if count < 1:
+        raise ValueError("count must be positive")
+    rng = random.Random(seed)
+    result: dict[str, list[Scenario]] = {"train": [], "evaluation": []}
+    kinds: tuple[Defender, ...] = ("hold", "protect_left", "protect_right", "reactive")
+    # Disjoint track sectors and unique seeds, fixed before training/tuning.
+    for split, stations in (("train", (100, 900, 1900, 3000)),
+                            ("evaluation", (500, 1400, 2400, 4000))):
+        types = [kinds[i % (3 if split == "train" else 4)] for i in range(count)]
+        rng.shuffle(types)
+        for i in range(count):
+            result[split].append(Scenario(seed * 10000 + (0 if split == "train" else 5000) + i,
+                                         stations[i % len(stations)] + rng.uniform(-40, 40),
+                                         rng.uniform(22, 35), rng.uniform(0.68, 0.76),
+                                         types[i]))
+    return result
+
+
+def baseline(name: str, seed: int) -> Selector:
+    rng = random.Random(seed)
+
+    def select(features: list[float], mask: tuple[bool, bool, bool, bool]) -> int:
+        if name == "random":
+            return rng.choice([i for i, allowed in enumerate(mask) if allowed])
+        if name == "handcoded":
+            if features[0] and 0 < features[1] < 0.7:
+                for i in (2, 3):
+                    if mask[i]:
+                        return i
+            return 0
+        return {"follow": 0, "prepare": 1, "pass_left": 2, "pass_right": 3}[name]
+
+    return select
+
+
+def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
+    config = RaceConfig(racers=(DriverConfig(name="attacker", algorithm="brake"),
+                                DriverConfig(name="defender", algorithm="brake")),
+                        seconds=scenario.seconds + 8.0 + DT, laps=100, seed=scenario.seed,
+                        fail_on_invalid=True, telemetry=False)
+    with RaceEnvironment(config) as env:
+        attacker, defender = env.racers
+        driver = TacticalDriver(attacker.simulator, Settings(pace=scenario.pace))
+        opponent = ScriptedDefender(defender.simulator, scenario.defender, scenario.pace)
+        attacker.driver, defender.driver = driver, opponent
+        for racer, station in ((attacker, scenario.station), (defender, scenario.station + scenario.gap)):
+            lane = driver.node(station).offset
+            racer.state = racer.simulator.reset(station, lane)
+        for _ in range(8 * 120):
+            env.step()
+            if attacker.failure or defender.failure:
+                return Episode(scenario, [], False, False, any(r.contacts for r in env.racers),
+                               any(not r.state.on_track for r in env.racers),
+                               attacker.distance - defender.distance, env.steps * DT, env.steps,
+                               driver.abort_count, "warmup:" + (attacker.failure or defender.failure))
+        driver.pace = 0.9
+        encoder = Features()
+        observation = env.observations()["attacker"]
+        features = encoder.encode(observation, driver)
+        transitions: list[Transition] = []
+        origin = attacker.distance - defender.distance
+        contact = off_track = passed = False
+        start = env.steps
+        failure = ""
+        while not env.done:
+            mask = driver.decision_mask(observation)
+            chosen = driver.select(selector(features, mask), observation)
+            previous = attacker.distance - defender.distance
+            reward = 0.0
+            steps = 0
+            terminal = False
+            for _ in range(DECISION_STEPS):
+                observation = env.step()["attacker"]
+                current = attacker.distance - defender.distance
+                reward += GAMMA ** (steps / DECISION_STEPS) * (0.1 * (current - previous) - 0.02 * DT)
+                previous = current
+                steps += 1
+                contact |= any(r.contacts > 0 or r.state.barrier_contact for r in env.racers)
+                off_track |= any(not r.state.on_track or r.state.invalid for r in env.racers)
+                lead = attacker.distance - defender.distance - scenario.gap
+                passed |= lead >= driver.settings.clearance
+                failure = attacker.failure or defender.failure
+                # Continue until the merge completes; a momentary lead is not a clean pass.
+                terminal = bool(failure) or env.done or (lead >= driver.settings.clearance and abs(driver.offset) < 0.15)
+                if terminal:
+                    break
+            clean = lead >= driver.settings.clearance and not contact and not off_track and not failure and abs(driver.offset) < 0.15
+            if terminal:
+                reward += GAMMA ** ((steps - 1) / DECISION_STEPS) * (
+                    10.0 * clean - 20.0 * (contact or off_track))
+            following = encoder.encode(observation, driver)
+            transitions.append(Transition(features, mask, chosen, reward, steps / DECISION_STEPS,
+                                          following, driver.decision_mask(observation), terminal))
+            features = following
+            if terminal:
+                break
+        return Episode(scenario, transitions, clean,
+                       passed, contact, off_track, attacker.distance - defender.distance - origin,
+                       (env.steps - start) * DT, env.steps, driver.abort_count, failure)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--policy", choices=("follow", "prepare", "pass_left", "pass_right", "random", "handcoded"),
+                        default="handcoded")
+    parser.add_argument("--station", type=float, default=100)
+    parser.add_argument("--output", type=Path, default=ROOT / "Build/racing/recurrent_overtake/feasibility.json")
+    args = parser.parse_args()
+    args.output.resolve().relative_to(ROOT / "Build")
+    episode = run_encounter(Scenario(238, args.station, 30, 0.7, "hold"), baseline(args.policy, 238))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(asdict(episode), indent=2) + "\n")
+    print({key: value for key, value in asdict(episode).items() if key != "transitions"})
+
+
+if __name__ == "__main__":
+    main()

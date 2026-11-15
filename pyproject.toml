@@ -43,3 +43,12 @@ evaluate = "python -m racing.helpers.cli evaluate"
 testpaths = ["src/tests"]
 cache_dir = "Build/python/pytest"
 addopts = "--basetemp=Build/python/pytest-tmp"
+
+# Training is optional; baseline checks also run in installations without PyTorch.
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "racing.algorithms.recurrent_overtake.learning"
+disallow_subclassing_any = false
