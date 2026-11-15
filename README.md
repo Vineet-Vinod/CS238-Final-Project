@@ -48,6 +48,56 @@ with `uv sync --frozen` and builds the small physics library. Race runs create a
 fresh directory under `Build/racing/sessions`, containing config, results and
 per-car telemetry. Use `--output` to choose a fresh directory under `Build`.
 
+### macOS Python development
+
+With uv, Make and the Xcode command line tools installed, run:
+
+```sh
+make ai-build
+make python-check
+make race ARGS="--racers 3 --laps 3"
+```
+
+On macOS, setup installs uv-managed Python 3.12 under `Build/python/python`
+and syncs the frozen lockfile into `.venv`. The native library keeps the name
+`Binaries/libphysics.so` but is an ARM64 Mach-O library on Apple Silicon.
+Python caches and test output stay under `Build/python`. Commands serialize
+with the existing macOS operation lock; Linux resource limits do not apply.
+The headless commands need neither Unreal nor Bubblewrap. Python live races
+(`race-live` / `run-ai`) still require the Linux live bridge; the separate macOS
+graphical simulator continues to use `make run`.
+
+The saved-line regression allows 1 ms of native lap-time drift across compiler
+floating-point implementations, below the 8.33 ms simulation step. Python/native
+agreement, valid laps and collision-free multi-car races are checked separately.
+
+For an RL training loop, use `.venv/bin/python` (or `uv run --no-sync python`)
+and the existing joint-action environment:
+
+```python
+from racing.helpers.config import DriverConfig, RaceConfig
+from racing.helpers.environment import RaceEnvironment
+from racing.helpers.racing_dataclasses import Action
+
+config = RaceConfig(
+    racers=tuple(DriverConfig(name=f"car-{i}", algorithm="brake") for i in range(3)),
+    seconds=10,
+)
+with RaceEnvironment(config) as env:
+    observations = env.reset()
+    while not env.done:
+        # Replace these controls with actions from the learning policies.
+        actions = {name: Action(throttle=0.2) for name in observations}
+        observations = env.step(actions)
+    result = env.result()
+```
+
+Each step advances all cars by 1/120 second. `reset()` starts a new episode;
+`done` and `result()` expose termination, lap validity and contacts. Reward
+design, observation encoding and any learning-framework dependencies belong
+with the new algorithm under `src/racing/algorithms`; this setup does not choose
+an RL framework or provide a Gymnasium/PettingZoo adapter.
+
 ## Your algorithm
 
 Create a directory under `src/racing/algorithms` with a single `__init__.py` like
