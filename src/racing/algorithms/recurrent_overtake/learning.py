@@ -130,7 +130,7 @@ class Learner:
         if not bool(torch.isfinite(loss)):
             raise RuntimeError('Nonfinite training loss')
         self.optimizer.zero_grad()
-        loss.backward()
+        loss.backward()  # type: ignore[no-untyped-call]  # PyTorch exposes an untyped backward method.
         nn.utils.clip_grad_norm_(self.network.parameters(), 10)
         self.optimizer.step()
         self.updates += 1
@@ -156,6 +156,7 @@ class Learner:
 
 
 def load_policy(path: Path, seed: int = 0) -> Policy:
+    torch.set_num_threads(1)
     checkpoint = torch.load(path, map_location='cpu', weights_only=True)
     if checkpoint['version'] != 1 or tuple(checkpoint['actions']) != TACTICS:
         raise ValueError('Unsupported checkpoint schema')

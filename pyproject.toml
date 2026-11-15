@@ -34,7 +34,7 @@ cache-dir = "Build/python/ruff"
 line-length = 110
 
 [tool.taskipy.tasks]
-check = "mypy src && ruff check src && pytest -q src/tests"
+check = "mypy src && ruff check src && pytest -q src/tests src/racing/algorithms/recurrent_overtake"
 race = "hill-climb"
 train = "python -m racing.helpers.cli train"
 evaluate = "python -m racing.helpers.cli evaluate"

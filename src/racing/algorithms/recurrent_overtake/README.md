@@ -1,89 +1,97 @@
 # Independent recurrent overtaking pilot
 
-Implementation in progress on `arjun/dev`; see `IMPLEMENTATION_PLAN.md` for the full objective.
-No imports or copied implementation from other algorithm directories are used.
+An independent tactical DQN/DRQN experiment using only shared `racing.helpers` utilities.
+The learning policy chooses `follow`, `prepare`, `pass_left`, or `pass_right`; a racing-line
+controller executes steering and pedals at 120 Hz. See `IMPLEMENTATION_PLAN.md` for the research
+question and `REPORT.md` for measured results and limitations.
 
-Implemented so far:
+## Setup and checks
 
-- Tactical racing-line offsets, track-room action masks, commitment, abort and merge logic, following guard.
-- Scripted hold/protect-left/protect-right/reactive defenders; hidden type is not an observation feature.
-- Twenty-two fixed-scale observation features with explicit visibility and episode-local lane history.
-- Deterministic training/evaluation manifest with disjoint seeds and sectors; reactive is held out.
-- Warmed encounters, bounded tactical transitions, discounted rewards, termination and safety metrics.
-- Follow, forced-side, random-valid and hand-coded selectors.
-
-Run a forced-tactic encounter from the repository root:
+From the repository root, build physics and install the optional training environment:
 
 ```sh
-bash tools/unreal.sh native uv run --no-sync python -m racing.algorithms.recurrent_overtake.encounters --policy pass_right
-uv run --no-sync pytest -q src/tests src/racing/algorithms/recurrent_overtake/test_encounters.py
-```
-
-Settings are in the frozen `Settings` dataclass; the default tactical interval is 60 physics steps
-(0.5 seconds). An episode begins with eight seconds of equal-pace warmup. The attacker then uses
-0.9 pace. The collector accumulates discounted physics-step progress reward, a time cost, and a
-terminal clean-pass bonus or contact/off-track penalty. A clean pass requires clearance and merge;
-timeouts remain failures, even when relative progress is positive.
-
-Development feasibility results and full transition traces are under ignored
-`Build/racing/recurrent_overtake/`. These are controller-development cases, not held-out research
-results. Easy cases use a 0.6-pace hold defender and a 15 m initial gap. More difficult 0.7-pace
-cases have produced safe timeouts; an earlier faster offset implementation also produced track-limit
-failures. Do not infer general safety or learning performance from the small feasibility set.
-
-Still required before the full plan is complete:
-
-1. Expand controller/defender validation beyond the passing feasibility, commitment/abort and full-race checks.
-2. Compare trained models against the completed frozen-manifest baseline evaluations.
-3. Install the optional learning dependency and execute the implemented DQN/DRQN training, replay,
-   checkpoint and inference paths. Move the optional requirement into the frozen project lockfile.
-4. Train smoke runs and a measured larger budget; evaluate held-out scenarios and multi-lap races.
-5. Produce the memory comparison report with counts, safety costs and limitations.
-
-The first attempt to install optional PyTorch failed because this execution environment could not
-resolve PyPI. No dependency metadata or lockfile changes were left by that failed command.
-
-Training and evaluation commands (implemented; neural execution awaits PyTorch):
-
-```sh
+make ai-build
 uv pip install --python .venv/bin/python -r src/racing/algorithms/recurrent_overtake/requirements-training.txt
-uv run --no-sync python -m racing.algorithms.recurrent_overtake manifest --output Build/racing/recurrent_overtake/pilot
-uv run --no-sync python -m racing.algorithms.recurrent_overtake baseline --policy handcoded --output Build/racing/recurrent_overtake/pilot
-uv run --no-sync python -m racing.algorithms.recurrent_overtake train --model dqn --episodes 200 --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/dqn
-uv run --no-sync python -m racing.algorithms.recurrent_overtake train --model drqn --episodes 200 --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/drqn
-uv run --no-sync python -m racing.algorithms.recurrent_overtake evaluate --model drqn --checkpoint Build/racing/recurrent_overtake/drqn/checkpoint.pt --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/evaluation
+uv run --no-sync task check
 ```
 
-Repeat evaluation with `--model dqn` and its checkpoint on the same manifest. Each encounter gets a
-fresh policy hidden state. Training logs include the curriculum, losses, action counts, simulator
-steps and timing. Checkpoints include weights, optimizer and target state, feature encoding, action
-order, controller settings and scenario configuration. They are inference checkpoints; exact training
-resume including replay and RNG state is not yet implemented.
+The requirement file pins the tested Python 3.12 / macOS ARM64 training packages. Base dependencies
+remain in the project `uv.lock`. A subsequent exact `uv sync` (including `make ai-build`) can remove
+these optional packages; reinstall them afterward. Linux-specific PyTorch/CUDA dependencies are
+not frozen by this macOS snapshot. NumPy and Gymnasium are not used by this implementation.
 
-For regular race sessions use algorithm
-`racing.algorithms.recurrent_overtake.inference:make_driver` with
-`parameters={"checkpoint": "Build/racing/recurrent_overtake/drqn/checkpoint.pt"}`.
-The factory creates a fresh hidden state for each driver/reset.
+## Reproduce the pilot
 
-Full-race validation uses the same decision cadence and controller as encounters:
+All outputs must be under ignored `Build/`. Use fresh training/race directories; training refuses
+to overwrite an existing checkpoint. Create one manifest and use it for every model and baseline:
+
+```sh
+uv run --no-sync python -m racing.algorithms.recurrent_overtake manifest --output Build/racing/recurrent_overtake/pilot
+uv run --no-sync python -m racing.algorithms.recurrent_overtake baseline --policy handcoded --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/baselines
+uv run --no-sync python -m racing.algorithms.recurrent_overtake train --model dqn --seed 238 --episodes 200 --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/new-dqn
+uv run --no-sync python -m racing.algorithms.recurrent_overtake train --model drqn --seed 238 --episodes 200 --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/new-drqn
+uv run --no-sync python -m racing.algorithms.recurrent_overtake evaluate --model dqn --checkpoint Build/racing/recurrent_overtake/new-dqn/checkpoint.pt --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/new-evaluation
+uv run --no-sync python -m racing.algorithms.recurrent_overtake evaluate --model drqn --checkpoint Build/racing/recurrent_overtake/new-drqn/checkpoint.pt --manifest Build/racing/recurrent_overtake/pilot/scenarios.json --output Build/racing/recurrent_overtake/new-evaluation
+uv run --no-sync python -m racing.algorithms.recurrent_overtake.comparison --dqn Build/racing/recurrent_overtake/new-evaluation/dqn --drqn Build/racing/recurrent_overtake/new-evaluation/drqn --output Build/racing/recurrent_overtake/new-comparison
+```
+
+Repeat baseline runs with `--policy follow` and `--policy random`. For another training seed use
+`--seed 239` for both models, keep the same scenario manifest and use fresh output directories.
+The comparison checks identical training settings and per-episode held-out scenarios, refuses missing
+or extra episodes, and writes paired outcomes, per-defender counts/rates, JSON and a short report.
+It does not make a statistical significance claim.
+
+## Controller and data
+
+`Settings` holds the frozen controller configuration: 0.9 attacker pace, 3 m pass offsets,
+1.5 m/s lateral target ramp, 1.5 s commitment, 12 s timeout and 9 m pass clearance. Track-room masks,
+following/braking guards and abort/merge behavior remain shared across all selectors. Commitment
+is represented in the valid-action mask. The controller checks all visible opponents for braking;
+the learned tactic features describe the first visible opponent. Multi-car deployment is therefore
+a limited integration demonstration beyond the two-car training task.
+
+Each encounter begins with eight seconds of equal-pace warmup. Tactical decisions then occur every
+60 physics steps (0.5 s). The collector records bounded episodes of observation, mask, chosen action,
+discounted reward, duration, next observation/mask and terminal status. Reward is 0.1 times relative
+progress minus 0.02 per simulated second, plus 10 for a clean pass or minus 20 for contact/off-track.
+Discounting uses gamma 0.99 per tactical interval, including fractional terminal durations.
+Clean success requires current clearance, completed merge and both cars remaining active.
+
+The 22 features use fixed physical scales and explicit opponent visibility; no fitted normalization
+or defender label is included. Train/evaluation sectors and seeds are disjoint. Scripted `hold`,
+`protect_left`, and `protect_right` types train the attacker; `reactive` is initially held out.
+The controller, opponent scripts and learning code do not depend on other algorithm directories.
+
+## Learning and artifacts
+
+Both models use a 64-unit encoder and four Q outputs; DRQN adds a 64-unit LSTM. Replay contains
+up to 256 complete episodes. Updates sample within-episode windows, up to four burn-in decisions
+without gradients, then up to eight learning decisions. Action selection and target maximization
+both apply masks. Targets use the collected discounted reward plus `gamma ** duration` bootstrap;
+terminal targets do not bootstrap. Training uses Adam (0.0003), batch eight, eight updates per
+encounter, target synchronization every 100 updates and gradient norm clipping at 10.
+
+The first quarter of encounters use `hold` at 0.6 pace with a 15 m initial gap. Remaining encounters
+use the original training manifest. Exploration decays from 1 to 0.05 over 80% of the budget.
+Both models have matching episode and update budgets; actual simulator steps can differ because
+policies terminate successful encounters at different times. Logs record those counts separately.
+
+Checkpoints atomically save model/target/optimizer state, architecture, controller, feature encoding,
+action order, gamma, training seed, scenario manifest and completed episode count. They support
+inference; exact training resume with replay and RNG state is not implemented. Evaluation creates
+a fresh hidden state at each encounter and disables exploration. Artifacts and runtime package
+snapshots from the measured pilot are under `Build/racing/recurrent_overtake/`.
+
+## Full races and policy integration
 
 ```sh
 uv run --no-sync python -m racing.algorithms.recurrent_overtake race --policy handcoded --racers 3 --laps 3 --output Build/racing/recurrent_overtake/new-baseline-race
-uv run --no-sync python -m racing.algorithms.recurrent_overtake race --checkpoint Build/racing/recurrent_overtake/drqn/checkpoint.pt --racers 3 --laps 3 --output Build/racing/recurrent_overtake/new-drqn-race
+uv run --no-sync python -m racing.algorithms.recurrent_overtake race --checkpoint Build/racing/recurrent_overtake/new-drqn/checkpoint.pt --racers 3 --laps 3 --output Build/racing/recurrent_overtake/new-drqn-race
 ```
 
-Choose a fresh output directory for each full race. On the first baseline run, all three tactical
-hand-coded drivers completed three laps without contact or retirement. This validates the baseline
-integration; trained-policy full-race behavior still awaits a trained checkpoint.
-
-After both learned evaluations finish, produce the descriptive memory comparison:
-
-```sh
-uv run --no-sync python -m racing.algorithms.recurrent_overtake.comparison --dqn Build/racing/recurrent_overtake/evaluation/dqn --drqn Build/racing/recurrent_overtake/evaluation/drqn --output Build/racing/recurrent_overtake/comparison
-```
-
-The comparison checks checkpoint training provenance and identical per-episode scenarios before
-writing JSON and a short report. It refuses incomplete evaluations or different training settings,
-seeds or episode budgets. Use evaluations produced by the current version, which records training
-provenance in `results.json`. Synthetic unit-test fixtures exercise these guards; they are not pilot
-results. Actual neural comparison results remain pending dependency installation and training.
+For an existing race configuration use algorithm
+`racing.algorithms.recurrent_overtake.inference:make_driver` with exactly one parameter:
+`{"checkpoint": "Build/racing/recurrent_overtake/new-drqn/checkpoint.pt"}` or
+`{"policy": "handcoded"}`. A new driver/reset creates fresh recurrent and feature-history state.
+Tests cover collection determinism, split isolation, absent opponents, commitment and aborts,
+masked/terminal targets, weight changes, checkpoint reload, and comparison provenance guards.
