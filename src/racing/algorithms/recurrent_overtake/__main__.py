@@ -14,7 +14,8 @@ from racing.algorithms.recurrent_overtake.encounters import (
     manifest,
     run_encounter,
 )
-from racing.helpers.config import ROOT
+from racing.helpers.config import ROOT, DriverConfig, RaceConfig
+from racing.helpers.session import run_session
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -30,6 +31,10 @@ def summary(episodes: list[Episode]) -> dict[str, object]:
             'any_passes': sum(e.any_pass for e in episodes), 'contacts': sum(e.contact for e in episodes),
             'off_track': sum(e.off_track for e in episodes),
             'clean_pass_rate': sum(e.clean_pass for e in episodes) / max(1, count),
+            'any_pass_rate': sum(e.any_pass for e in episodes) / max(1, count),
+            'contact_rate': sum(e.contact for e in episodes) / max(1, count),
+            'off_track_rate': sum(e.off_track for e in episodes) / max(1, count),
+            'failures_to_pass': sum(not e.clean_pass for e in episodes),
             'mean_relative_gain': sum(e.relative_gain for e in episodes) / max(1, count),
             'mean_seconds': sum(e.seconds for e in episodes) / max(1, count),
             'simulator_steps': sum(e.steps for e in episodes)}
@@ -37,7 +42,7 @@ def summary(episodes: list[Episode]) -> dict[str, object]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('manifest', 'baseline', 'train', 'evaluate'))
+    parser.add_argument('command', choices=('manifest', 'baseline', 'train', 'evaluate', 'race'))
     parser.add_argument('--output', type=Path, default=ROOT / 'Build/racing/recurrent_overtake/pilot')
     parser.add_argument('--manifest', type=Path)
     parser.add_argument('--count', type=int, default=24)
@@ -46,10 +51,22 @@ def main() -> None:
     parser.add_argument('--model', choices=('dqn', 'drqn'), default='drqn')
     parser.add_argument('--checkpoint', type=Path)
     parser.add_argument('--policy', choices=('follow', 'random', 'handcoded'), default='handcoded')
+    parser.add_argument('--racers', type=int, default=3)
+    parser.add_argument('--laps', type=int, default=3)
     args = parser.parse_args()
     args.output.resolve().relative_to(ROOT / 'Build')
     if args.episodes < 1 or args.count < 1:
         parser.error('episodes and count must be positive')
+    if args.command == 'race':
+        drivers = tuple(DriverConfig(
+            name=f'car-{index + 1}',
+            algorithm='racing.algorithms.recurrent_overtake.inference:make_driver',
+            parameters={'checkpoint': str(args.checkpoint)} if args.checkpoint else {'policy': args.policy})
+            for index in range(args.racers))
+        result = run_session(RaceConfig(racers=drivers, laps=args.laps, seed=args.seed,
+                                       output=args.output, fail_on_invalid=True))
+        print(result.model_dump_json(indent=2))
+        return
     if args.manifest:
         raw = json.loads(args.manifest.read_text())
         scenarios = {key: [Scenario(**s) for s in values] for key, values in raw.items()}
@@ -57,6 +74,8 @@ def main() -> None:
         scenarios = manifest(args.seed, args.count)
     if 'train' not in scenarios or 'evaluation' not in scenarios:
         parser.error('manifest must have train and evaluation splits')
+    if not scenarios['train'] or not scenarios['evaluation']:
+        parser.error('scenario splits must be nonempty')
     if {s.seed for s in scenarios['train']} & {s.seed for s in scenarios['evaluation']}:
         parser.error('training and evaluation seeds overlap')
     if any(s.defender == 'reactive' for s in scenarios['train']):
@@ -72,6 +91,8 @@ def main() -> None:
         return
     started = time.monotonic()
     if args.command == 'train':
+        if (args.output / 'checkpoint.pt').exists():
+            parser.error('training output already contains a checkpoint; choose a fresh directory')
         from racing.algorithms.recurrent_overtake.learning import Learner, Policy, TrainingConfig
 
         learner = Learner(TrainingConfig(model=args.model, seed=args.seed))
@@ -105,7 +126,10 @@ def main() -> None:
                 parser.error('evaluate requires --checkpoint')
             from racing.algorithms.recurrent_overtake.learning import load_policy
 
-            selector = load_policy(args.checkpoint, scenario.seed)
+            loaded = load_policy(args.checkpoint, scenario.seed)
+            if loaded.network.model != args.model:
+                parser.error('--model differs from checkpoint model')
+            selector = loaded
         else:
             selector = baseline(args.policy, scenario.seed)
         episode = run_encounter(scenario, selector)

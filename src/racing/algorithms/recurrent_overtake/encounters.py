@@ -1,6 +1,7 @@
 """Deterministic scenarios and episode-bounded tactical transition collection."""
 import argparse
 import json
+import math
 import random
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -29,6 +30,16 @@ class Scenario:
     pace: float
     defender: Defender
     seconds: float = 65.0
+
+    def __post_init__(self) -> None:
+        if self.defender not in ('hold', 'protect_left', 'protect_right', 'reactive'):
+            raise ValueError('Unknown defender type')
+        if not all(math.isfinite(v) for v in (self.station, self.gap, self.pace, self.seconds)):
+            raise ValueError('Scenario values must be finite')
+        if self.station < 0 or not 10 <= self.gap <= 150 or not 0.3 <= self.pace <= 1:
+            raise ValueError('Invalid scenario station, gap or pace')
+        if not 0 < self.seconds <= 900 or not 0 <= self.seed < 2 ** 32:
+            raise ValueError('Invalid scenario time budget or seed')
 
 
 @dataclass(frozen=True)

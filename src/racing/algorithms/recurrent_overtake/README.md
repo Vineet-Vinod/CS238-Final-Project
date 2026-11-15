@@ -33,8 +33,8 @@ failures. Do not infer general safety or learning performance from the small fea
 
 Still required before the full plan is complete:
 
-1. Expand controller/defender validation, including explicit abort and merge regression tests.
-2. Run and report baseline evaluations on the frozen scenario manifest.
+1. Expand controller/defender validation beyond the passing feasibility, commitment/abort and full-race checks.
+2. Compare trained models against the completed frozen-manifest baseline evaluations.
 3. Install the optional learning dependency and execute the implemented DQN/DRQN training, replay,
    checkpoint and inference paths. Move the optional requirement into the frozen project lockfile.
 4. Train smoke runs and a measured larger budget; evaluate held-out scenarios and multi-lap races.
@@ -64,3 +64,14 @@ For regular race sessions use algorithm
 `racing.algorithms.recurrent_overtake.inference:make_driver` with
 `parameters={"checkpoint": "Build/racing/recurrent_overtake/drqn/checkpoint.pt"}`.
 The factory creates a fresh hidden state for each driver/reset.
+
+Full-race validation uses the same decision cadence and controller as encounters:
+
+```sh
+uv run --no-sync python -m racing.algorithms.recurrent_overtake race --policy handcoded --racers 3 --laps 3 --output Build/racing/recurrent_overtake/new-baseline-race
+uv run --no-sync python -m racing.algorithms.recurrent_overtake race --checkpoint Build/racing/recurrent_overtake/drqn/checkpoint.pt --racers 3 --laps 3 --output Build/racing/recurrent_overtake/new-drqn-race
+```
+
+Choose a fresh output directory for each full race. On the first baseline run, all three tactical
+hand-coded drivers completed three laps without contact or retirement. This validates the baseline
+integration; trained-policy full-race behavior still awaits a trained checkpoint.

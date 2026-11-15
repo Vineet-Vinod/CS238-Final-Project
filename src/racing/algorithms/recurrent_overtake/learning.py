@@ -35,6 +35,7 @@ class TrainingConfig:
 class Network(nn.Module):
     def __init__(self, config: TrainingConfig) -> None:
         super().__init__()
+        self.model = config.model
         self.encoder = nn.Sequential(nn.Linear(22, config.hidden), nn.ReLU())
         self.recurrent = nn.LSTM(config.hidden, config.hidden, batch_first=True) if config.model == 'drqn' else None
         self.head = nn.Linear(config.hidden, 4)
@@ -159,6 +160,8 @@ def load_policy(path: Path, seed: int = 0) -> Policy:
         raise ValueError('Unsupported checkpoint schema')
     if checkpoint['feature_encoding'] != 'physical-scales-v1-22':
         raise ValueError('Unsupported feature encoding')
+    if checkpoint['controller'] != asdict(Settings()) or checkpoint['gamma'] != GAMMA:
+        raise ValueError('Checkpoint controller or discount differs from this implementation')
     network = Network(TrainingConfig(**checkpoint['config']))
     network.load_state_dict(checkpoint['network'])
     network.eval()
