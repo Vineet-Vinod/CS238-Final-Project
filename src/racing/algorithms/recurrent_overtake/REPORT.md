@@ -89,3 +89,7 @@ All raw artifacts are under ignored `Build/racing/recurrent_overtake/`:
 The pilot is implemented and locally verified. The next research step is to create new development-only encounters with observable intent histories and more feasible passing opportunities, then preregister a new held-out split before changing the controller or curriculum. Preserve these results as the first pilot rather than tuning against these 24 evaluation cases.
 
 Remote publication is pending: SSH cannot resolve the local user identity, HTTPS cannot resolve GitHub in this shell, and the connected GitHub tool returned 404 for the repository. Latest-remote-main verification, push and PR creation have not been completed.
+
+## External system comparison
+
+A subsequent matched evaluation of JT's pinned packaged tabular policy is recorded in `JT_COMPARISON.md`. At capped attack/pass pace 0.9 it made 17/24 clean merged passes with 6/24 contact episodes; our best checkpoint made 1/24 with no contact. This compares complete driving systems and does not change the memory-ablation result above.
