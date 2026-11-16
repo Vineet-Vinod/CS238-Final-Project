@@ -63,9 +63,9 @@ and syncs the frozen lockfile into `.venv`. The native library keeps the name
 `Binaries/libphysics.so` but is an ARM64 Mach-O library on Apple Silicon.
 Python caches and test output stay under `Build/python`. Commands serialize
 with the existing macOS operation lock; Linux resource limits do not apply.
-The headless commands need neither Unreal nor Bubblewrap. Python live races
-(`race-live` / `run-ai`) still require the Linux live bridge; the separate macOS
-graphical simulator continues to use `make run`.
+The headless commands need neither Unreal nor Bubblewrap. Python live races now support macOS filesystem sockets on this local branch.
+Rebuild with `make package` before using live mode. Full Xcode and the required
+Unreal installation are necessary; the macOS Unreal build is not yet verified.
 
 The saved-line regression allows 1 ms of native lap-time drift across compiler
 floating-point implementations, below the 8.33 ms simulation step. Python/native

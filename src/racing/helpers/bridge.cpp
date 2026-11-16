@@ -271,7 +271,7 @@ void FFReadState(FFSimulation& simulation, const double* s) {
 }
 
 #ifdef FF_UNREAL_BRIDGE
-#if PLATFORM_LINUX
+#if PLATFORM_LINUX || PLATFORM_MAC
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
@@ -284,11 +284,27 @@ FFPythonBridge::FFPythonBridge(const char* address) {
     endpoint.sun_family = AF_UNIX;
     const auto length = std::strlen(address);
     if (length + 1 >= sizeof(endpoint.sun_path)) return;
+#if PLATFORM_MAC
+    std::memcpy(endpoint.sun_path, address, length + 1);
+    endpoint.sun_len = sizeof(endpoint);
+    socket = ::socket(AF_UNIX, SOCK_STREAM, 0);
+#else
     std::memcpy(endpoint.sun_path + 1, address, length);
     socket = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+#endif
     if (socket < 0) return;
+#if PLATFORM_MAC
+    ::fcntl(socket, F_SETFD, FD_CLOEXEC);
+    int noSigPipe = 1;
+    ::setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe));
+#endif
     if (::connect(socket, reinterpret_cast<const sockaddr*>(&endpoint),
-            offsetof(sockaddr_un, sun_path) + 1 + length) < 0) {
+#if PLATFORM_MAC
+            sizeof(endpoint)
+#else
+            offsetof(sockaddr_un, sun_path) + 1 + length
+#endif
+            ) < 0) {
         ::close(socket);
         socket = -1;
         return;
@@ -357,7 +373,11 @@ bool FFPythonBridge::Tick(AFormulaTrialPawn& pawn, const ArcadeVehicleControl& h
     const std::array<double, 7> reply{human.steer, human.throttle, human.brake,
         double(human.automaticShift), double(human.shiftUpPressed), double(human.shiftDownPressed), double(pawn.Paused)};
     pawn.PendingShifts = 0;
+#if PLATFORM_MAC
+    const auto sent = ::send(socket, reply.data(), sizeof(reply), 0);
+#else
     const auto sent = ::send(socket, reply.data(), sizeof(reply), MSG_NOSIGNAL);
+#endif
     return sent == sizeof(reply);
 }
 #else

@@ -28,8 +28,8 @@ the shield is a practical guard, not a collision guarantee.
 ## Reproduce
 
 Use the existing `.venv` and native physics library (`make ai-build` on Linux).
-The macOS wrapper does not support the `native` command, so invoke Python directly
-when the library is already built.
+The integrated macOS wrapper supports `native` and `race`. See
+[macOS demos](MACOS_DEMOS.md) for the local live-bridge setup and validation limits.
 
 ```sh
 .venv/bin/python -m racing.algorithms.rl_overtake.train \
