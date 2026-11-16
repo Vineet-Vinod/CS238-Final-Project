@@ -5,8 +5,8 @@ ulimit -c 0
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 action="${1:-help}"
 case "$action" in
-    help|-h|--help) echo 'Usage: tools/unreal.sh build|package|run [GAME_ARGS]'; exit 0 ;;
-    build|package|run) ;;
+    help|-h|--help) echo 'Usage: tools/unreal.sh build|package|run [GAME_ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'; exit 0 ;;
+    build|package|run|native|python-env) ;;
     *) echo "Operation $action is only available in the Linux developer tools." >&2; exit 2 ;;
 esac
 if [[ "$(uname -s)" != Darwin ]]; then
@@ -17,7 +17,7 @@ fi
 engine_root="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.8}"
 project="$repo_root/FormulaForge.uproject"
 local_root="$repo_root/Build/unreal"
-if [[ "$action" != run ]]; then
+if [[ "$action" == build || "$action" == package ]]; then
     source "$repo_root/tools/engine-version.sh"
     check_engine_version "$engine_root"
     if ! command -v xcodebuild >/dev/null; then
@@ -39,11 +39,28 @@ export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 export DOTNET_PROCESSOR_COUNT=2
 export UE_ENGINE_ROOT="$engine_root"
 export FF_REPO_ROOT="$repo_root"
+export UV_CACHE_DIR="$repo_root/Build/python/cache"
+export UV_PYTHON_INSTALL_DIR="$repo_root/Build/python/python"
+export UV_PROJECT_ENVIRONMENT="$repo_root/.venv"
+export UV_PYTHON=3.12
+export UV_PYTHON_DOWNLOADS=never
+export UV_LINK_MODE=copy
+export PYTHONDONTWRITEBYTECODE=1
+export HYPOTHESIS_STORAGE_DIRECTORY="$repo_root/Build/python/hypothesis"
 export uebp_LogFolder="$local_root/logs/uat"
 export uebp_FinalLogFolder="$local_root/logs/uat"
 common_args=("-UserDir=$repo_root/Build/" -SaveToUserDir -NoSplash -NoSound -NoAnalytics -notraceserver)
 
 case "$action" in
+    python-env)
+        cd "$repo_root"
+        UV_PYTHON_DOWNLOADS=automatic uv python install 3.12 --no-bin
+        uv "${@:2}"
+        ;;
+    native)
+        cd "$repo_root"
+        "${@:2}"
+        ;;
     build)
         bash "$engine_root/Engine/Build/BatchFiles/Mac/Build.sh" FormulaForgeEditor Mac Development "$project" -MaxParallelActions=1 -NoUBA "-Log=$local_root/logs/build.log"
         ;;
