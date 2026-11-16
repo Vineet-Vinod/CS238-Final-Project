@@ -46,3 +46,22 @@ race: ai-build
 	bash tools/unreal.sh native uv run --no-sync task race $(ARGS)
 race-live: ai-build
 	bash tools/unreal.sh race uv run --no-sync task race --mode live $(ARGS)
+
+.PHONY: discrete-race discrete-live discrete-sweep
+discrete-race: discrete-storage ai-build
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh native uv run --no-sync task discrete $(ARGS)
+discrete-live: discrete-storage ai-build
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race uv run --no-sync task discrete --live $(ARGS)
+discrete-sweep: discrete-storage ai-build
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race bash src/racing/algorithms/discrete_trajectories/sweep.sh
+
+.PHONY: discrete-benchmark discrete-report
+discrete-benchmark: discrete-storage ai-build
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race uv run --no-sync task discrete $(ARGS)
+discrete-report:
+	uv run --no-sync task discrete-report $(ARGS)
+
+.PHONY: discrete-storage
+discrete-storage:
+	mkdir -p Build/discrete-racing
+	@test -f Build/discrete-racing/storage-baseline.txt || du -s -B1 . > Build/discrete-racing/storage-baseline.txt

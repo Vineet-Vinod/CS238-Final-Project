@@ -157,7 +157,7 @@ run_guarded() {
     while kill -0 "$child_pid" 2>/dev/null; do
         machine_bytes="$(machine_used_bytes)"
         printf '%s,%s,%s\n' "$((SECONDS - started))" "$machine_bytes" "$job_limit" >> "$memory_log"
-        if ((machine_bytes >= 10000000000)); then
+        if ((machine_bytes >= 9800000000)); then
             echo "Unreal operation stopped before exceeding the 10.5 GB laptop memory limit." >&2
             stop_job "$unit" "$child_pid"
             wait "$child_pid" || true
@@ -168,6 +168,19 @@ run_guarded() {
             available_bytes="$(df -B1 --output=avail "$repo_root" | tail -1 | tr -d ' ')"
             used_bytes="$({ du -s -B1 "$repo_root/Build" "$repo_root/Binaries" "$repo_root/Content" || true; } | awk '{total += $1} END {printf "%.0f", total}')"
             next_disk_check=$((SECONDS + 5))
+            local experiment_baseline="$repo_root/Build/discrete-racing/storage-baseline.txt"
+            if [[ -f "$experiment_baseline" ]]; then
+                local baseline_storage current_storage
+                baseline_storage="$(awk '{print $1}' "$experiment_baseline")"
+                current_storage="$(du -s -B1 "$repo_root" | awk '{print $1}')"
+                if ((current_storage - baseline_storage >= 4000000000)); then
+                    echo "Experiment stopped before 4 GB additional repository storage." >&2
+                    stop_job "$unit" "$child_pid"
+                    wait "$child_pid" || true
+                    trap - INT TERM EXIT
+                    return 1
+                fi
+            fi
             if ((available_bytes < minimum_free_bytes || used_bytes > 35 * 1024 * 1024 * 1024)); then
                 echo "Unreal operation stopped by disk guard: preserve 10 GiB free; experiment budget 35 GiB." >&2
                 stop_job "$unit" "$child_pid"

@@ -1,0 +1,90 @@
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, blend
+from racing.algorithms.discrete_trajectories.bank import DISCOUNT_SECONDS, STRIDE, build_bank, solve
+from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import TrajectoryBank
+from racing.helpers.config import ROOT, DriverConfig, RaceConfig
+from racing.helpers.environment import RaceEnvironment
+
+
+@pytest.fixture(scope="module")
+def bank() -> TrajectoryBank:
+    return build_bank(ROOT / "Content/Data/silverstone.ffline", ROOT / "Content/Data", 100, 0.01, 1200)
+
+
+def test_bank_has_100_distinct_fast_bounded_paths(bank: TrajectoryBank) -> None:
+    assert bank.offsets.shape == (100, 768)
+    for first in range(100):
+        for second in range(first):
+            assert np.sqrt(np.mean((bank.offsets[first] - bank.offsets[second]) ** 2)) >= 0.30
+    assert np.all(np.isfinite(bank.speeds)) and np.all(bank.speeds > 0)
+    assert np.all(bank.offsets <= np.array([node.left for node in bank.policy.nodes]))
+    assert np.all(bank.offsets >= -np.array([node.right for node in bank.policy.nodes]))
+    assert np.max(bank.profile_laps) <= np.min(bank.profile_laps) * 1.30
+    assert bank.residual <= 0.01
+    with pytest.raises(ValueError):
+        bank.values[0, 0] = 0
+
+
+def test_value_iteration_matches_constant_speed_solution_and_refuses_early_exit() -> None:
+    offsets = np.zeros((4, 64), dtype=np.float64)
+    speeds = np.full_like(offsets, 30)
+    values, _, _, residual = solve(offsets, speeds, 640, 0.00001, 1200)
+    distance = 640 * STRIDE / 64
+    seconds = distance / 30
+    discount = np.exp(-seconds / DISCOUNT_SECONDS)
+    expected = (distance * 0.04 - seconds * 0.2) / (1 - discount)
+    assert np.max(np.abs(values - expected)) <= 0.00001 / (1 - discount)
+    assert residual <= 0.00001
+    with pytest.raises(RuntimeError, match="did not converge"):
+        solve(offsets, speeds, 640, 0.00001, 1)
+
+
+@given(st.floats(min_value=-2, max_value=2), st.floats(min_value=-2, max_value=2))
+def test_blend_is_bounded_monotone(first: float, second: float) -> None:
+    lower, upper = sorted((first, second))
+    assert 0 <= blend(lower) <= 1
+    assert 0 <= blend(upper) <= 1
+    assert blend(lower) <= blend(upper) + 1e-12
+
+
+def test_beliefs_use_observations_and_grow_uncertain_when_missing(bank: TrajectoryBank) -> None:
+    config = RaceConfig(
+        racers=(DriverConfig(name="ego", algorithm="brake"), DriverConfig(name="other", algorithm="brake"))
+    )
+    with RaceEnvironment(config) as environment:
+        observation = environment.observations()["ego"]
+    blind = DiscreteDriver(bank, Options(dropout=1), seed=7)
+    blind.update_beliefs(observation)
+    assert not blind.beliefs
+    driver = DiscreteDriver(bank, Options(dropout=0), seed=7)
+    opponent = replace(observation.opponents[0], state=replace(observation.opponents[0].state, speed=20))
+    driver.update_beliefs(replace(observation, time=1, opponents=(opponent,)))
+    belief = driver.beliefs[opponent.name]
+    before = belief.probabilities.copy()
+    variance = belief.variance
+    station, speed = belief.station, belief.speed
+    driver.update_beliefs(replace(observation, time=3, opponents=()))
+    assert belief.station == pytest.approx(station + speed * 2)
+    assert belief.variance > variance
+    assert np.sum(belief.probabilities) == pytest.approx(1)
+    assert np.sum((belief.probabilities - 0.01) ** 2) < np.sum((before - 0.01) ** 2)
+
+
+def test_transition_starts_at_source_and_finishes_at_target(bank: TrajectoryBank) -> None:
+    driver = DiscreteDriver(bank, Options(), seed=7)
+    driver.source = 0
+    driver.target = 10
+    driver.switch_start = 500
+    driver.switch_length = 80
+    driver.progress = 500
+    driver.last_station = 500
+    assert driver.path(500) == pytest.approx(bank.sample(0, 500)[:2])
+    assert driver.path(580) == pytest.approx(bank.sample(10, 580)[:2])
+    assert abs(blend(0.0001)) < 0.000000001
+    assert abs(1 - blend(0.9999)) < 0.000000001

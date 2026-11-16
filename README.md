@@ -89,3 +89,11 @@ Linux commands serialize heavy jobs, cap native work at 1.5 GB and live/Unreal
 work at 4 GB with swap disabled, and stop at 10 GB total machine usage. They keep
 writes inside this repository and preserve 10 GiB free disk. Use the guarded Make
 commands for experiments. The installed engine is never modified.
+
+## Discrete trajectory experiment
+
+`make discrete-race` runs the 100-line belief-based planner in the existing
+simulator. `make discrete-live` uses the normal Unreal bridge, and
+`make discrete-sweep` compares trajectory counts and inference cost. See the
+[algorithm and evaluation notes](src/racing/algorithms/discrete_trajectories/README.md).
+Simulator source and assets stay unchanged.
