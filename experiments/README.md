@@ -1,0 +1,10 @@
+# Racing experiments
+
+Each row identifies one study. A study can contain multiple model and seed runs. Its record
+describes the comparison, frozen inputs, results, and reproduction commands. Large local run
+artifacts live under `Build/racing/`.
+
+| ID | Parent | Question |
+| --- | --- | --- |
+| [001-defender-pattern-pilot](001-defender-pattern-pilot/README.md) | [Controller version 2](../src/racing/algorithms/recurrent_overtake/CONTROLLER_V2.md) | Does recurrent memory help distinguish a defender that leaves a passing corridor open from one that later closes it? |
+| [002-defender-pattern-2k](002-defender-pattern-2k/README.md) | [001-defender-pattern-pilot](001-defender-pattern-pilot/README.md) | Does extending the same training runs to 2,000 encounters improve reward and cue recognition? |
