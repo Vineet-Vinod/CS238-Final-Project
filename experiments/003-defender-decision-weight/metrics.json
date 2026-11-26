@@ -1,0 +1,1802 @@
+{
+  "training_revision": "972ac314ddfea6b18a6a9d279a494d27cf022af2",
+  "manifest_sha256": "9990a9fea5b1996b852b4454fdbb5ccd33f5825483e558be7b0948f3039d6223",
+  "fresh_manifest_sha256": "28f5a99f3fe66c80ad25b4ce78ef672a67fbb951ffaaa1d2c01821361803ea6a",
+  "parent_state_probe": {
+    "824": {
+      "probes": {
+        "development_cv": {
+          "during_cue": {
+            "lane": {
+              "correct": 44,
+              "total": 52
+            },
+            "observation": {
+              "correct": 50,
+              "total": 52
+            },
+            "h": {
+              "correct": 48,
+              "total": 52
+            },
+            "c": {
+              "correct": 47,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 46,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 48,
+              "total": 52
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 50,
+              "total": 52
+            },
+            "observation": {
+              "correct": 52,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 52,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 52,
+              "total": 52
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 26,
+              "total": 52
+            },
+            "observation": {
+              "correct": 31,
+              "total": 52
+            },
+            "h": {
+              "correct": 31,
+              "total": 52
+            },
+            "c": {
+              "correct": 39,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 32,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 31,
+              "total": 52
+            }
+          }
+        },
+        "evaluation": {
+          "during_cue": {
+            "lane": {
+              "correct": 38,
+              "total": 46
+            },
+            "observation": {
+              "correct": 46,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 40,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 42,
+              "total": 46
+            },
+            "observation": {
+              "correct": 45,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 45,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 23,
+              "total": 46
+            },
+            "observation": {
+              "correct": 27,
+              "total": 46
+            },
+            "h": {
+              "correct": 31,
+              "total": 46
+            },
+            "c": {
+              "correct": 35,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 28,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 25,
+              "total": 46
+            }
+          }
+        }
+      },
+      "swaps": {
+        "development": {
+          "decisions": 52,
+          "flips": 0,
+          "max_abs_margin_change": 0.002327471971511841,
+          "correct_pairs": {
+            "native": 0,
+            "swapped": 0
+          },
+          "total_pairs": 26
+        },
+        "evaluation": {
+          "decisions": 46,
+          "flips": 0,
+          "max_abs_margin_change": 0.025692105293273926,
+          "correct_pairs": {
+            "native": 0,
+            "swapped": 0
+          },
+          "total_pairs": 23
+        }
+      }
+    },
+    "825": {
+      "probes": {
+        "development_cv": {
+          "during_cue": {
+            "lane": {
+              "correct": 44,
+              "total": 52
+            },
+            "observation": {
+              "correct": 50,
+              "total": 52
+            },
+            "h": {
+              "correct": 51,
+              "total": 52
+            },
+            "c": {
+              "correct": 49,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 52,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 52,
+              "total": 52
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 50,
+              "total": 52
+            },
+            "observation": {
+              "correct": 52,
+              "total": 52
+            },
+            "h": {
+              "correct": 51,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 52,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 52,
+              "total": 52
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 26,
+              "total": 52
+            },
+            "observation": {
+              "correct": 31,
+              "total": 52
+            },
+            "h": {
+              "correct": 43,
+              "total": 52
+            },
+            "c": {
+              "correct": 46,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 37,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 36,
+              "total": 52
+            }
+          }
+        },
+        "evaluation": {
+          "during_cue": {
+            "lane": {
+              "correct": 38,
+              "total": 46
+            },
+            "observation": {
+              "correct": 46,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 44,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 42,
+              "total": 46
+            },
+            "observation": {
+              "correct": 45,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 45,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 23,
+              "total": 46
+            },
+            "observation": {
+              "correct": 27,
+              "total": 46
+            },
+            "h": {
+              "correct": 42,
+              "total": 46
+            },
+            "c": {
+              "correct": 44,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 29,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 28,
+              "total": 46
+            }
+          }
+        }
+      },
+      "swaps": {
+        "development": {
+          "decisions": 52,
+          "flips": 0,
+          "max_abs_margin_change": 0.00892341136932373,
+          "correct_pairs": {
+            "native": 0,
+            "swapped": 0
+          },
+          "total_pairs": 26
+        },
+        "evaluation": {
+          "decisions": 46,
+          "flips": 0,
+          "max_abs_margin_change": 0.03161671757698059,
+          "correct_pairs": {
+            "native": 0,
+            "swapped": 0
+          },
+          "total_pairs": 23
+        }
+      }
+    }
+  },
+  "training": {
+    "dqn-824": {
+      "config": {
+        "model": "dqn",
+        "seed": 824,
+        "hidden": 64,
+        "learning_rate": 0.0003,
+        "replay_episodes": 256,
+        "burn_in": 0,
+        "window": 19,
+        "batch": 8,
+        "updates_per_episode": 8,
+        "target_interval": 100,
+        "full_history": true,
+        "decision_loss_weight": 0.5
+      },
+      "encounters": 2000,
+      "exploration_episodes": 200,
+      "simulator_steps": 4749970,
+      "optimizer_updates": 16000,
+      "wall_seconds": 489.5781670419965,
+      "cumulative_reward": 592.4374976211673
+    },
+    "drqn-824": {
+      "config": {
+        "model": "drqn",
+        "seed": 824,
+        "hidden": 64,
+        "learning_rate": 0.0003,
+        "replay_episodes": 256,
+        "burn_in": 0,
+        "window": 19,
+        "batch": 8,
+        "updates_per_episode": 8,
+        "target_interval": 100,
+        "full_history": true,
+        "decision_loss_weight": 0.5
+      },
+      "encounters": 2000,
+      "exploration_episodes": 200,
+      "simulator_steps": 4709175,
+      "optimizer_updates": 16000,
+      "wall_seconds": 568.5285723749839,
+      "cumulative_reward": 2839.213432883939
+    },
+    "dqn-825": {
+      "config": {
+        "model": "dqn",
+        "seed": 825,
+        "hidden": 64,
+        "learning_rate": 0.0003,
+        "replay_episodes": 256,
+        "burn_in": 0,
+        "window": 19,
+        "batch": 8,
+        "updates_per_episode": 8,
+        "target_interval": 100,
+        "full_history": true,
+        "decision_loss_weight": 0.5
+      },
+      "encounters": 2000,
+      "exploration_episodes": 200,
+      "simulator_steps": 5172664,
+      "optimizer_updates": 16000,
+      "wall_seconds": 496.7803781249968,
+      "cumulative_reward": 142.69638486744893
+    },
+    "drqn-825": {
+      "config": {
+        "model": "drqn",
+        "seed": 825,
+        "hidden": 64,
+        "learning_rate": 0.0003,
+        "replay_episodes": 256,
+        "burn_in": 0,
+        "window": 19,
+        "batch": 8,
+        "updates_per_episode": 8,
+        "target_interval": 100,
+        "full_history": true,
+        "decision_loss_weight": 0.5
+      },
+      "encounters": 2000,
+      "exploration_episodes": 200,
+      "simulator_steps": 4656032,
+      "optimizer_updates": 16000,
+      "wall_seconds": 559.6130302500096,
+      "cumulative_reward": 3592.5401172181873
+    }
+  },
+  "development": [
+    {
+      "split": "development",
+      "iteration": 200,
+      "results": {
+        "dqn-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 26,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.3814298647149203
+        },
+        "drqn-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 26,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.3814298647149203
+        },
+        "reset-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 26,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.3814298647149203
+        },
+        "dqn-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 19,
+          "closing_attempts": 19,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.27974423556749844
+        },
+        "drqn-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        },
+        "reset-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        }
+      },
+      "pilot_200": {}
+    },
+    {
+      "split": "development",
+      "iteration": 500,
+      "results": {
+        "dqn-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 26,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.3814298647149203
+        },
+        "drqn-824": {
+          "paired_correct": 19,
+          "paired_total": 26,
+          "paired_accuracy": 0.7307692307692307,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 19,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 1.7412826971059598
+        },
+        "reset-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 19,
+          "closing_attempts": 19,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.27974423556749844
+        },
+        "dqn-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        },
+        "drqn-825": {
+          "paired_correct": 19,
+          "paired_total": 26,
+          "paired_accuracy": 0.7307692307692307,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 7,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 1.8429683262533818
+        },
+        "reset-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        }
+      },
+      "pilot_200": {}
+    },
+    {
+      "split": "development",
+      "iteration": 1000,
+      "results": {
+        "dqn-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 19,
+          "closing_attempts": 19,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.27974423556749844
+        },
+        "drqn-824": {
+          "paired_correct": 19,
+          "paired_total": 26,
+          "paired_accuracy": 0.7307692307692307,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 19,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 1.7412826971059598
+        },
+        "reset-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 19,
+          "closing_attempts": 19,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.27974423556749844
+        },
+        "dqn-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        },
+        "drqn-825": {
+          "paired_correct": 26,
+          "paired_total": 26,
+          "paired_accuracy": 1.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 2.3814298647149204
+        },
+        "reset-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        }
+      },
+      "pilot_200": {}
+    },
+    {
+      "split": "development",
+      "iteration": 2000,
+      "results": {
+        "dqn-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 19,
+          "closing_attempts": 19,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.27974423556749844
+        },
+        "drqn-824": {
+          "paired_correct": 26,
+          "paired_total": 26,
+          "paired_accuracy": 1.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 2.3814298647149204
+        },
+        "reset-824": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        },
+        "dqn-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        },
+        "drqn-825": {
+          "paired_correct": 26,
+          "paired_total": 26,
+          "paired_accuracy": 1.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 26,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 2.3814298647149204
+        },
+        "reset-825": {
+          "paired_correct": 0,
+          "paired_total": 26,
+          "paired_accuracy": 0.0,
+          "encounters": 52,
+          "closing_cases": 26,
+          "clean_passes": 0,
+          "closing_attempts": 0,
+          "contacts": 0,
+          "off_track": 0,
+          "mean_reward": 0.0
+        }
+      },
+      "pilot_200": {}
+    }
+  ],
+  "evaluation": {
+    "split": "evaluation",
+    "iteration": 2000,
+    "results": {
+      "dqn-824": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 16,
+        "closing_attempts": 16,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.2533721168154425
+      },
+      "drqn-824": {
+        "paired_correct": 23,
+        "paired_total": 23,
+        "paired_accuracy": 1.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 2.1947023103335397
+      },
+      "reset-824": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "dqn-825": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "drqn-825": {
+        "paired_correct": 23,
+        "paired_total": 23,
+        "paired_accuracy": 1.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 2.1947023103335397
+      },
+      "reset-825": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "handcoded": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 24,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.19470231033353966
+      }
+    },
+    "pilot_200": {
+      "dqn-824": {
+        "paired_correct": 2,
+        "paired_total": 23,
+        "paired_accuracy": 0.08695652173913043,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 15,
+        "closing_attempts": 14,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.3217456356979309
+      },
+      "drqn-824": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 16,
+        "closing_attempts": 16,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.2533721168154425
+      },
+      "reset-824": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 24,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.19470231033353966
+      },
+      "dqn-825": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "drqn-825": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "reset-825": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "handcoded": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 24,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.19470231033353966
+      }
+    }
+  },
+  "fresh": {
+    "split": "fresh",
+    "iteration": 2000,
+    "results": {
+      "dqn-824": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 16,
+        "closing_attempts": 16,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.2582527956451749
+      },
+      "drqn-824": {
+        "paired_correct": 23,
+        "paired_total": 23,
+        "paired_accuracy": 1.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 2.1995241476831664
+      },
+      "reset-824": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "dqn-825": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "drqn-825": {
+        "paired_correct": 23,
+        "paired_total": 23,
+        "paired_accuracy": 1.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 2.1995241476831664
+      },
+      "reset-825": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 0,
+        "closing_attempts": 0,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.0
+      },
+      "handcoded": {
+        "paired_correct": 0,
+        "paired_total": 23,
+        "paired_accuracy": 0.0,
+        "encounters": 48,
+        "closing_cases": 24,
+        "clean_passes": 23,
+        "closing_attempts": 24,
+        "contacts": 0,
+        "off_track": 0,
+        "mean_reward": 0.1995241476831663
+      }
+    },
+    "pilot_200": {}
+  },
+  "weighted_state_probe": {
+    "824": {
+      "probes": {
+        "development_cv": {
+          "during_cue": {
+            "lane": {
+              "correct": 44,
+              "total": 52
+            },
+            "observation": {
+              "correct": 50,
+              "total": 52
+            },
+            "h": {
+              "correct": 51,
+              "total": 52
+            },
+            "c": {
+              "correct": 50,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 50,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 49,
+              "total": 52
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 50,
+              "total": 52
+            },
+            "observation": {
+              "correct": 52,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 51,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 52,
+              "total": 52
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 26,
+              "total": 52
+            },
+            "observation": {
+              "correct": 31,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 29,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 30,
+              "total": 52
+            }
+          }
+        },
+        "evaluation": {
+          "during_cue": {
+            "lane": {
+              "correct": 38,
+              "total": 46
+            },
+            "observation": {
+              "correct": 46,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 45,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 46,
+              "total": 46
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 42,
+              "total": 46
+            },
+            "observation": {
+              "correct": 45,
+              "total": 46
+            },
+            "h": {
+              "correct": 46,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 44,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 23,
+              "total": 46
+            },
+            "observation": {
+              "correct": 27,
+              "total": 46
+            },
+            "h": {
+              "correct": 46,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 22,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 24,
+              "total": 46
+            }
+          }
+        }
+      },
+      "swaps": {
+        "development": {
+          "decisions": 52,
+          "flips": 52,
+          "max_abs_margin_change": 8.853217598050833,
+          "correct_pairs": {
+            "native": 26,
+            "swapped": 0
+          },
+          "total_pairs": 26
+        },
+        "evaluation": {
+          "decisions": 46,
+          "flips": 46,
+          "max_abs_margin_change": 8.804180949926376,
+          "correct_pairs": {
+            "native": 23,
+            "swapped": 0
+          },
+          "total_pairs": 23
+        }
+      }
+    },
+    "825": {
+      "probes": {
+        "development_cv": {
+          "during_cue": {
+            "lane": {
+              "correct": 44,
+              "total": 52
+            },
+            "observation": {
+              "correct": 50,
+              "total": 52
+            },
+            "h": {
+              "correct": 51,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 50,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 50,
+              "total": 52
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 50,
+              "total": 52
+            },
+            "observation": {
+              "correct": 52,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 51,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 51,
+              "total": 52
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 26,
+              "total": 52
+            },
+            "observation": {
+              "correct": 31,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 35,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 30,
+              "total": 52
+            }
+          }
+        },
+        "evaluation": {
+          "during_cue": {
+            "lane": {
+              "correct": 38,
+              "total": 46
+            },
+            "observation": {
+              "correct": 46,
+              "total": 46
+            },
+            "h": {
+              "correct": 42,
+              "total": 46
+            },
+            "c": {
+              "correct": 43,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 42,
+              "total": 46
+            },
+            "observation": {
+              "correct": 45,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 23,
+              "total": 46
+            },
+            "observation": {
+              "correct": 27,
+              "total": 46
+            },
+            "h": {
+              "correct": 46,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 26,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 24,
+              "total": 46
+            }
+          }
+        }
+      },
+      "swaps": {
+        "development": {
+          "decisions": 52,
+          "flips": 52,
+          "max_abs_margin_change": 8.862081591039896,
+          "correct_pairs": {
+            "native": 26,
+            "swapped": 0
+          },
+          "total_pairs": 26
+        },
+        "evaluation": {
+          "decisions": 46,
+          "flips": 46,
+          "max_abs_margin_change": 8.914817366749048,
+          "correct_pairs": {
+            "native": 23,
+            "swapped": 0
+          },
+          "total_pairs": 23
+        }
+      }
+    }
+  },
+  "weighted_fresh_probe": {
+    "824": {
+      "probes": {
+        "development_cv": {
+          "during_cue": {
+            "lane": {
+              "correct": 44,
+              "total": 52
+            },
+            "observation": {
+              "correct": 50,
+              "total": 52
+            },
+            "h": {
+              "correct": 51,
+              "total": 52
+            },
+            "c": {
+              "correct": 50,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 50,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 49,
+              "total": 52
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 50,
+              "total": 52
+            },
+            "observation": {
+              "correct": 52,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 51,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 52,
+              "total": 52
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 26,
+              "total": 52
+            },
+            "observation": {
+              "correct": 31,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 29,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 30,
+              "total": 52
+            }
+          }
+        },
+        "fresh": {
+          "during_cue": {
+            "lane": {
+              "correct": 38,
+              "total": 46
+            },
+            "observation": {
+              "correct": 43,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 45,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 43,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 42,
+              "total": 46
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 42,
+              "total": 46
+            },
+            "observation": {
+              "correct": 46,
+              "total": 46
+            },
+            "h": {
+              "correct": 46,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 45,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 45,
+              "total": 46
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 24,
+              "total": 46
+            },
+            "observation": {
+              "correct": 24,
+              "total": 46
+            },
+            "h": {
+              "correct": 46,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 25,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 25,
+              "total": 46
+            }
+          }
+        }
+      },
+      "swaps": {
+        "development": {
+          "decisions": 52,
+          "flips": 52,
+          "max_abs_margin_change": 8.853217598050833,
+          "correct_pairs": {
+            "native": 26,
+            "swapped": 0
+          },
+          "total_pairs": 26
+        },
+        "fresh": {
+          "decisions": 46,
+          "flips": 46,
+          "max_abs_margin_change": 8.884618546813726,
+          "correct_pairs": {
+            "native": 23,
+            "swapped": 0
+          },
+          "total_pairs": 23
+        }
+      }
+    },
+    "825": {
+      "probes": {
+        "development_cv": {
+          "during_cue": {
+            "lane": {
+              "correct": 44,
+              "total": 52
+            },
+            "observation": {
+              "correct": 50,
+              "total": 52
+            },
+            "h": {
+              "correct": 51,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 50,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 50,
+              "total": 52
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 50,
+              "total": 52
+            },
+            "observation": {
+              "correct": 52,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 51,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 51,
+              "total": 52
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 26,
+              "total": 52
+            },
+            "observation": {
+              "correct": 31,
+              "total": 52
+            },
+            "h": {
+              "correct": 52,
+              "total": 52
+            },
+            "c": {
+              "correct": 52,
+              "total": 52
+            },
+            "h_zero": {
+              "correct": 35,
+              "total": 52
+            },
+            "c_zero": {
+              "correct": 30,
+              "total": 52
+            }
+          }
+        },
+        "fresh": {
+          "during_cue": {
+            "lane": {
+              "correct": 38,
+              "total": 46
+            },
+            "observation": {
+              "correct": 43,
+              "total": 46
+            },
+            "h": {
+              "correct": 45,
+              "total": 46
+            },
+            "c": {
+              "correct": 44,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 43,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 43,
+              "total": 46
+            }
+          },
+          "after_cue": {
+            "lane": {
+              "correct": 42,
+              "total": 46
+            },
+            "observation": {
+              "correct": 46,
+              "total": 46
+            },
+            "h": {
+              "correct": 46,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 44,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 44,
+              "total": 46
+            }
+          },
+          "decision": {
+            "lane": {
+              "correct": 24,
+              "total": 46
+            },
+            "observation": {
+              "correct": 24,
+              "total": 46
+            },
+            "h": {
+              "correct": 46,
+              "total": 46
+            },
+            "c": {
+              "correct": 46,
+              "total": 46
+            },
+            "h_zero": {
+              "correct": 29,
+              "total": 46
+            },
+            "c_zero": {
+              "correct": 27,
+              "total": 46
+            }
+          }
+        }
+      },
+      "swaps": {
+        "development": {
+          "decisions": 52,
+          "flips": 52,
+          "max_abs_margin_change": 8.862081591039896,
+          "correct_pairs": {
+            "native": 26,
+            "swapped": 0
+          },
+          "total_pairs": 26
+        },
+        "fresh": {
+          "decisions": 46,
+          "flips": 46,
+          "max_abs_margin_change": 8.925176117569208,
+          "correct_pairs": {
+            "native": 23,
+            "swapped": 0
+          },
+          "total_pairs": 23
+        }
+      }
+    }
+  }
+}

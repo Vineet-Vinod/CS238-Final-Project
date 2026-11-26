@@ -8,3 +8,4 @@ artifacts live under `Build/racing/`.
 | --- | --- | --- |
 | [001-defender-pattern-pilot](001-defender-pattern-pilot/README.md) | [Controller version 2](../src/racing/algorithms/recurrent_overtake/CONTROLLER_V2.md) | Does recurrent memory help distinguish a defender that leaves a passing corridor open from one that later closes it? |
 | [002-defender-pattern-2k](002-defender-pattern-2k/README.md) | [001-defender-pattern-pilot](001-defender-pattern-pilot/README.md) | Does extending the same training runs to 2,000 encounters improve reward and cue recognition? |
+| [003-defender-decision-weight](003-defender-decision-weight/README.md) | [002-defender-pattern-2k](002-defender-pattern-2k/README.md) | Where does cue information fade, and does emphasizing the pass-or-wait decision improve paired accuracy? |

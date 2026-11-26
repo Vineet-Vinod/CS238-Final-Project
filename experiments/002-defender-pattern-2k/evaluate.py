@@ -9,7 +9,7 @@ from typing import Any
 from racing.algorithms.recurrent_overtake.__main__ import write_json
 from racing.algorithms.recurrent_overtake.encounters import baseline
 from racing.algorithms.recurrent_overtake.learning import load_policy
-from racing.algorithms.recurrent_overtake.pattern_study import ScoredPolicy, end, pair
+from racing.algorithms.recurrent_overtake.pattern_study import ScoredPolicy, end, forced, pair
 from racing.algorithms.recurrent_overtake.patterns import Pattern, run_pattern
 from racing.helpers.config import ROOT
 
@@ -70,11 +70,23 @@ def load_cases(manifest: dict[str, Any], pilot: Path, split: str) -> list[dict[s
     return rows
 
 
-def evaluate(root: Path, pilot: Path, iteration: int, split: str) -> None:
+def evaluate(root: Path, pilot: Path, iteration: int, split: str, fresh_manifest: Path | None = None) -> None:
     output = root / 'evaluation' / split / f'{iteration:04d}'
     output.mkdir(parents=True, exist_ok=False)
     manifest = json.loads((root / 'scenarios.json').read_text())
-    cases = load_cases(manifest, pilot, split)
+    if fresh_manifest is not None:
+        fresh = json.loads(fresh_manifest.read_text())
+        seen = {row['seed'] for key in ('train', 'evaluation') for row in manifest[key]}
+        fresh_seeds = {row['seed'] for row in fresh}
+        if seen & fresh_seeds or len(fresh) != len(fresh_seeds):
+            raise ValueError('Fresh cases must have new, unique scenario seeds')
+        cases = []
+        for case in fresh:
+            _, oracle = forced(Pattern(**case))
+            cases.append({'case': case, 'forced': oracle, 'best_actions': best_actions(oracle)})
+        write_json(output / 'forced_cases.json', cases)
+    else:
+        cases = load_cases(manifest, pilot, split)
     write_json(output / 'forced_pairs.json', paired_cases(cases))
     results = {}
     pilot_results = {}
@@ -97,7 +109,7 @@ def evaluate(root: Path, pilot: Path, iteration: int, split: str) -> None:
                 forced_row = case['forced'][outcome['action']]
                 if any(value != forced_row[key] for key, value in outcome.items() if key != 'mask'):
                     raise RuntimeError(f'{label} differs from forced replay for case {pattern.seed}')
-                if list(outcome['mask']) != forced_row['mask']:
+                if tuple(outcome['mask']) != tuple(forced_row['mask']):
                     raise RuntimeError(f'Action mask changed for case {pattern.seed}')
                 measured[label][pattern.seed] = outcome
                 traces[name] = [(decision['observation'], decision['mask']) for decision in scored.rows]
@@ -106,10 +118,11 @@ def evaluate(root: Path, pilot: Path, iteration: int, split: str) -> None:
                             'outcome': outcome, 'decisions': scored.rows})
             if traces['drqn'] != traces['reset']:
                 raise RuntimeError(f'DRQN ablations reached different inputs for case {pattern.seed}')
-    if split == 'evaluation':
+    if split != 'development':
         measured['handcoded'] = {case['case']['seed']:
                                 end(run_pattern(Pattern(**case['case']),
                                                 baseline('handcoded', case['case']['seed']))) for case in cases}
+    if split == 'evaluation':
         for label in measured:
             pilot_results[label] = summarize(cases, {row['case']['seed']:
                                                      row[label] if label == 'handcoded' else row[label]['outcome']
@@ -125,13 +138,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', required=True, type=Path)
     parser.add_argument('--pilot', type=Path, default=ROOT / 'Build/racing/defender-patterns')
-    parser.add_argument('--split', choices=('development', 'evaluation'), default='development')
+    parser.add_argument('--split', choices=('development', 'evaluation', 'fresh'), default='development')
+    parser.add_argument('--fresh-manifest', type=Path)
     parser.add_argument('--iteration', type=int, choices=ITERATIONS, nargs='+', required=True)
     args = parser.parse_args()
     root = args.root.resolve()
     root.relative_to(ROOT / 'Build')
+    if (args.split == 'fresh') != (args.fresh_manifest is not None):
+        parser.error('--fresh-manifest is required only for the fresh split')
     for iteration in args.iteration:
-        evaluate(root, args.pilot, iteration, args.split)
+        evaluate(root, args.pilot, iteration, args.split, args.fresh_manifest)
 
 
 if __name__ == '__main__':
