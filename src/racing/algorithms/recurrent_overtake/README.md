@@ -1,7 +1,9 @@
 # Independent recurrent overtaking pilot
 
 An independent tactical DQN/DRQN experiment using only shared `racing.helpers` utilities.
-The current controller is **version 2**; see [CONTROLLER_V2.md](CONTROLLER_V2.md) for the substantial passing improvement, fresh held-out results and reproduction commands. The earlier `REPORT.md` and `JT_COMPARISON.md` describe version 1. Old checkpoints require their original controller source.
+The current controller tracks one opponent and guards passing and merging against surrounding traffic.
+The [version 2 report](CONTROLLER_V2.md) and its saved checkpoints remain the reference benchmark.
+Use revision `44348e9` to reproduce the original controller behavior with those checkpoints.
 
 The learning policy chooses `follow`, `prepare`, `pass_left`, or `pass_right`; a racing-line
 controller executes steering and pedals at 120 Hz. See `IMPLEMENTATION_PLAN.md` for the research
@@ -89,6 +91,9 @@ a fresh hidden state at each encounter and disables exploration. Artifacts and r
 snapshots from the measured pilot are under `Build/racing/recurrent_overtake/`.
 
 ## DRQN memory study
+
+The behavioral comparison below describes the version 2 controller. For the current
+experiment, see [Defender pattern experiment](PATTERN_RESULTS.md).
 
 Run the existing seed 824 and 825 checkpoints on the recorded development scenarios:
 

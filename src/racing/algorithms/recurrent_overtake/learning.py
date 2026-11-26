@@ -6,6 +6,7 @@ import random
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal
 
@@ -18,7 +19,8 @@ from racing.algorithms.recurrent_overtake.encounters import GAMMA, Episode, Tran
 Hidden = tuple[Tensor, Tensor] | None
 
 # Retain the controller metadata stored by existing checkpoints.
-CONTROLLER_METADATA = {**asdict(Settings()), 'version': 2, 'commitment_seconds': 1.5}
+REFERENCE_METADATA = {**asdict(Settings()), 'version': 2, 'commitment_seconds': 1.5}
+CONTROLLER_METADATA = {**asdict(Settings()), 'version': 3}
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class TrainingConfig:
     batch: int = 8
     updates_per_episode: int = 8
     target_interval: int = 100
+    full_history: bool = False
 
 
 class Network(nn.Module):
@@ -69,6 +72,10 @@ class Policy:
         self.hidden: Hidden = None
         self.counts = [0] * 4
         self.training: dict[str, Any] = {}
+        self.last_q: tuple[float, ...] = ()
+
+    def reset_memory(self) -> None:
+        self.hidden = None
 
     def __call__(self, observation: list[float], mask: tuple[bool, bool, bool, bool]) -> int:
         valid = [i for i, allowed in enumerate(mask) if allowed]
@@ -76,10 +83,11 @@ class Policy:
             raise ValueError('No valid actions')
         with torch.no_grad():
             q, self.hidden = self.network(torch.tensor([[observation]], dtype=torch.float32), self.hidden)
+        self.last_q = tuple(float(value) for value in q[0, 0])
         if self.rng.random() < self.epsilon:
             action = self.rng.choice(valid)
         else:
-            action = max(valid, key=lambda i: float(q[0, 0, i]))
+            action = max(valid, key=self.last_q.__getitem__)
         self.counts[action] += 1
         return action
 
@@ -104,7 +112,7 @@ class Learner:
         losses = []
         for _ in range(self.config.batch):
             episode = self.rng.choice(self.replay)
-            start = self.rng.randrange(len(episode))
+            start = 0 if self.config.full_history else self.rng.randrange(len(episode))
             begin = max(0, start - self.config.burn_in)
             stop = min(len(episode), start + self.config.window)
             # Prefix burn-in has no gradient and never crosses episode boundaries.
@@ -124,9 +132,13 @@ class Learner:
             prediction = q[0, :-1].gather(1, actions[:, None]).squeeze(1)
             with torch.no_grad():
                 next_values, _ = self.target(x, target_hidden)
+                next_q = next_values[0, 1:]
+                if segment[-1].next_reset and not segment[-1].terminal:
+                    fresh, _ = self.target(x[:, -1:])
+                    next_q[-1] = fresh[0, 0]
                 expected = targets(torch.tensor([t.reward for t in segment]),
                                    torch.tensor([t.duration for t in segment]),
-                                   torch.tensor([t.terminal for t in segment]), next_values[0, 1:],
+                                   torch.tensor([t.terminal for t in segment]), next_q,
                                    torch.tensor([t.next_mask for t in segment], dtype=torch.bool))
             losses.append(nn.functional.smooth_l1_loss(prediction, expected))
         loss = torch.stack(losses).mean()
@@ -144,7 +156,7 @@ class Learner:
     def learn(self, episode: Episode) -> list[float]:
         if not episode.transitions:
             return []
-        self.replay.append(episode.transitions)
+        self.replay.extend(split_replay(episode.transitions))
         return [self.update() for _ in range(self.config.updates_per_episode)]
 
     def save(self, path: Path, scenarios: Sequence[dict[str, object]], episodes: int) -> None:
@@ -158,6 +170,11 @@ class Learner:
         temporary.replace(path)
 
 
+def split_replay(transitions: list[Transition]) -> list[list[Transition]]:
+    boundaries = [0, *(i for i, t in enumerate(transitions) if i and t.reset), len(transitions)]
+    return [transitions[left:right] for left, right in pairwise(boundaries) if left < right]
+
+
 def load_policy(path: Path, seed: int = 0) -> Policy:
     torch.set_num_threads(1)
     checkpoint = torch.load(path, map_location='cpu', weights_only=True)
@@ -165,7 +182,7 @@ def load_policy(path: Path, seed: int = 0) -> Policy:
         raise ValueError('Unsupported checkpoint schema')
     if checkpoint['feature_encoding'] != 'physical-scales-v1-22':
         raise ValueError('Unsupported feature encoding')
-    if checkpoint['controller'] != CONTROLLER_METADATA or checkpoint['gamma'] != GAMMA:
+    if checkpoint['controller'] not in (CONTROLLER_METADATA, REFERENCE_METADATA) or checkpoint['gamma'] != GAMMA:
         raise ValueError('Checkpoint controller or discount differs from this implementation')
     network = Network(TrainingConfig(**checkpoint['config']))
     network.load_state_dict(checkpoint['network'])

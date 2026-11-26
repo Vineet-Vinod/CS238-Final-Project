@@ -6,6 +6,7 @@ import random
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 from racing.algorithms.recurrent_overtake import (
     Defender,
@@ -19,6 +20,18 @@ from racing.helpers.environment import DT, RaceEnvironment
 DECISION_STEPS = 60
 GAMMA = 0.99
 Selector = Callable[[list[float], tuple[bool, bool, bool, bool]], int]
+
+
+@runtime_checkable
+class Resettable(Protocol):
+    def reset_memory(self) -> None: ...
+
+
+def choose_tactic(selector: Selector, features: list[float], mask: tuple[bool, bool, bool, bool],
+                  reset: bool) -> int:
+    if reset and isinstance(selector, Resettable):
+        selector.reset_memory()
+    return selector(features, mask)
 
 
 @dataclass(frozen=True)
@@ -51,6 +64,8 @@ class Transition:
     next_observation: list[float]
     next_mask: tuple[bool, bool, bool, bool]
     terminal: bool
+    reset: bool = False
+    next_reset: bool = False
 
 
 @dataclass
@@ -148,7 +163,8 @@ def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
         failure = ""
         while not env.done:
             mask = driver.decision_mask(observation)
-            chosen = driver.select(selector(features, mask), observation)
+            reset = encoder.reset
+            chosen = driver.select(choose_tactic(selector, features, mask, reset), observation)
             previous = attacker.distance - defender.distance
             reward = 0.0
             steps = 0
@@ -165,19 +181,16 @@ def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
                 passed |= lead >= driver.settings.clearance
                 failure = attacker.failure or defender.failure
                 # Continue until the merge completes; a momentary lead is not a clean pass.
-                terminal = bool(failure) or env.done or (lead >= driver.settings.clearance and abs(driver.offset) < 0.15
-                            and abs(attacker.state.lane - driver.node(attacker.state.station).offset) <= 1.0)
+                terminal = bool(failure) or env.done or driver.pass_merged
                 if terminal:
                     break
-            clean = (lead >= driver.settings.clearance and not contact and not off_track and not failure
-                     and abs(driver.offset) < 0.15
-                     and abs(attacker.state.lane - driver.node(attacker.state.station).offset) <= 1.0)
+            clean = driver.pass_merged and not contact and not off_track and not failure
             if terminal:
                 reward += GAMMA ** ((steps - 1) / DECISION_STEPS) * (
                     10.0 * clean - 20.0 * (contact or off_track))
             following = encoder.encode(observation, driver)
             transitions.append(Transition(features, mask, chosen, reward, steps / DECISION_STEPS,
-                                          following, driver.decision_mask(observation), terminal))
+                                          following, driver.decision_mask(observation), terminal, reset, encoder.reset))
             features = following
             if terminal:
                 break

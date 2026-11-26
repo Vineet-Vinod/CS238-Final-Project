@@ -7,7 +7,7 @@ from racing.helpers.config import ROOT
 from racing.helpers.drivers import clamp
 from racing.helpers.line import RacingLineDriver
 from racing.helpers.policy import load
-from racing.helpers.racing_dataclasses import Action, Node, Observation
+from racing.helpers.racing_dataclasses import Action, CarState, Node, Observation, Opponent
 from racing.helpers.simulator import Simulator
 
 TACTICS = ("follow", "prepare", "pass_left", "pass_right")
@@ -30,8 +30,10 @@ DEFAULT_SETTINGS = Settings()
 def gap(observation: Observation) -> float:
     if not observation.opponents:
         return 200.0
-    ego = observation.ego
-    other = observation.opponents[0].state
+    return track_gap(observation.ego, observation.opponents[0].state)
+
+
+def track_gap(ego: CarState, other: CarState) -> float:
     return (other.station - ego.station + ego.lap_length / 2) % ego.lap_length - ego.lap_length / 2
 
 
@@ -67,14 +69,60 @@ class TacticalDriver(TrackDriver):
         self._path_length = 1.0
         self._pass_target = 0.0
         self.opponent_history: dict[str, tuple[float, float, float]] = {}
+        self.target_id: str | None = None
+        self.target_epoch = 0
+        self._locked_target: str | None = None
+        self._cleared = False
+        self.pass_merged = False
+
+    def refresh_target(self, observation: Observation) -> Opponent | None:
+        if self._locked_target is not None:
+            target = next((o for o in observation.opponents if o.name == self._locked_target), None)
+        else:
+            ahead = [(track_gap(observation.ego, o.state), o.name, o) for o in observation.opponents]
+            closest = min((entry for entry in ahead if entry[0] > 0), default=None,
+                          key=lambda entry: (entry[0], entry[1]))
+            target = closest[2] if closest else None
+        name = target.name if target else None
+        if name != self.target_id:
+            self.target_id = name
+            self.target_epoch += 1
+        return target
+
+    def separation(self, observation: Observation) -> float | None:
+        target = self.refresh_target(observation)
+        return track_gap(observation.ego, target.state) if target else None
+
+    def corridor_blocked(self, observation: Observation, destination: float,
+                         skip: str | None = None, *, sweep: bool = True) -> bool:
+        car = observation.ego
+        start = car.lane - self.reference_lane(car.station)
+        low, high = sorted((start, destination)) if sweep else (destination, destination)
+        for opponent in observation.opponents:
+            if opponent.name == skip:
+                continue
+            other = opponent.state
+            distance = track_gap(car, other)
+            relative_lane = other.lane - self.reference_lane(other.station)
+            history = self.opponent_history.get(opponent.name)
+            lateral_rate = history[2] if history and 0 <= observation.time - history[0] <= .5 else 0.0
+            if sweep and abs(distance) <= 16:
+                # At overlap, compare physical lanes rather than two different line offsets.
+                relative_lane = other.lane - self.reference_lane(car.station)
+            future_gap = distance + (other.speed - car.speed) * .8
+            if min(distance, future_gap) <= 10 and max(distance, future_gap) >= -10:
+                future_lane = relative_lane + lateral_rate * .8
+                if min(relative_lane, future_lane) <= high + 2.3 and max(relative_lane, future_lane) >= low - 2.3:
+                    return True
+        return False
 
     def count(self, name: str) -> None:
         self.diagnostics[name] = self.diagnostics.get(name, 0) + 1
 
     def mask(self, observation: Observation) -> tuple[bool, bool, bool, bool]:
-        if not observation.opponents or self.merging:
+        separation = self.separation(observation)
+        if separation is None or self.merging:
             return True, True, False, False
-        separation = gap(observation)
         if not -self.settings.clearance < separation < 100:
             return True, True, False, False
         allowed = []
@@ -85,7 +133,11 @@ class TacticalDriver(TrackDriver):
             room_ok = abs(target) < 0.2 or all(-r - 0.3 <= target <= l - 0.3 for _, _, l, r in rooms)
             corner_ok = min(super(TacticalDriver, self).sample(observation.ego.station + d)[2]
                             for d in (20, 70, 130)) >= 50
-            allowed.append(abs(target) <= 4.5 and room_ok and corner_ok)
+            allowed.append(abs(target) <= 4.5 and room_ok and corner_ok
+                           and not self.corridor_blocked(observation, target, self.target_id))
+            if self.tactic == side and allowed[-1]:
+                # The target itself can close the chosen lane after commitment.
+                allowed[-1] = not self.corridor_blocked(observation, target, sweep=False)
         return True, True, allowed[0], allowed[1]
 
     def decision_mask(self, observation: Observation) -> tuple[bool, bool, bool, bool]:
@@ -109,12 +161,16 @@ class TacticalDriver(TrackDriver):
         if chosen != self.tactic:
             self.started = observation.time
         if self.tactic >= 2 and chosen < 2:
-            cleared = gap(observation) < -self.settings.clearance
-            self.count("merge_clearance" if cleared else "abort_room")
+            separation = self.separation(observation)
+            cleared = separation is not None and separation < -self.settings.clearance
+            self.count("merge_clearance" if cleared else "abort_target_lost" if separation is None else "abort_room")
             self.abort_count += int(not cleared)
             self.merging = True
+            self._cleared = cleared
         if chosen >= 2 and chosen != self.tactic:
             self._pass_target = self.candidate(observation, chosen)
+            self._locked_target = self.target_id
+            self._cleared = self.pass_merged = False
             self.count("pass_starts")
         self.tactic = chosen
         return chosen
@@ -154,7 +210,10 @@ class TacticalDriver(TrackDriver):
         return a.offset + (coordinate - index) * (b.offset - a.offset)
 
     def candidate(self, observation: Observation, side: int) -> float:
-        other = observation.opponents[0].state
+        target = self.refresh_target(observation)
+        if target is None:
+            raise ValueError("A pass needs a visible target")
+        other = target.state
         relative = other.lane - self.reference_lane(other.station)
         if side == 2:
             return max(0.0, relative + self.settings.pass_offset)
@@ -189,11 +248,13 @@ class TacticalDriver(TrackDriver):
     def act(self, observation: Observation) -> Action:
         self.count("physics_steps")
         car = observation.ego
-        separation = gap(observation)
+        separation = self.separation(observation)
         if self.tactic >= 2:
             self.count("passing_steps")
             reason = ""
-            if separation < -self.settings.clearance:
+            if separation is None:
+                reason = "target_lost"
+            elif separation < -self.settings.clearance:
                 reason = "completed"
             elif observation.time - self.started > self.settings.pass_timeout:
                 reason = "timeout"
@@ -204,22 +265,27 @@ class TacticalDriver(TrackDriver):
                 self.abort_count += int(reason != "completed")
                 self.tactic = 0
                 self.merging = True
+                self._cleared = reason == "completed"
         target = self._pass_target if self.tactic >= 2 else 0.0
         # Preserve separation while physically overlapped; brake until a merge gap opens.
-        if abs(separation) < self.settings.clearance and abs(self.offset) > 2.0 and abs(target) < .2:
+        target_overlap = separation is not None and abs(separation) < self.settings.clearance
+        if (abs(target) < .2 and abs(self.offset) > .15
+                and (target_overlap or self.corridor_blocked(observation, 0.0))):
             target = self.offset
             self.count("merge_wait_steps")
         self.plan_target(target, observation)
         self.offset = self.path_offset(car.station)
-        if self.merging and abs(self.offset) < .15:
+        if (self.merging and abs(self.offset) < .15
+                and abs(car.lane - self.reference_lane(car.station)) <= 1.0):
+            self.pass_merged = (self._cleared and separation is not None
+                                and separation <= -self.settings.clearance)
             self.merging = False
+            self._locked_target = None
         action = super().act(observation)
         throttle, brake = action.throttle, action.brake
         for opponent in observation.opponents:
             other = opponent.state
-            distance = (other.station - car.station + car.lap_length / 2) % car.lap_length - car.lap_length / 2
-            if distance <= 0:
-                continue
+            distance = track_gap(car, other)
             # Check the swept lane corridor over the next 0.6 s, including the planned lane change.
             relative_lane = other.lane - self.reference_lane(other.station)
             history = self.opponent_history.get(opponent.name)
@@ -228,6 +294,9 @@ class TacticalDriver(TrackDriver):
                 measured = (relative_lane - history[1]) / (observation.time - history[0])
                 lateral_rate = clamp(.98 * history[2] + .02 * measured, -3, 3)
             self.opponent_history[opponent.name] = (observation.time, relative_lane, lateral_rate)
+            if distance <= 0:
+                # Alongside and closing traffic is handled by the corridor guard, not lead-car braking.
+                continue
             overlaps = False
             closing = max(0.0, car.speed - other.speed)
             for t in (0.0, .3, .6):
@@ -263,17 +332,24 @@ class Features:
     """Fixed physical scales; no fitted statistics or defender labels leak across splits."""
     def __init__(self) -> None:
         self.previous_lane: float | None = None
+        self.target_epoch: int | None = None
+        self.reset = True
 
     def encode(self, observation: Observation, driver: TacticalDriver) -> list[float]:
         ego = observation.ego
-        other = observation.opponents[0].state if observation.opponents else None
+        target = driver.refresh_target(observation)
+        other = target.state if target else None
+        self.reset = self.target_epoch != driver.target_epoch
+        self.target_epoch = driver.target_epoch
+        if self.reset:
+            self.previous_lane = None
         lane = other.lane - driver.node(other.station).offset if other else 0.0
         delta = lane - self.previous_lane if other and self.previous_lane is not None else 0.0
         self.previous_lane = lane if other else None
         left, right = driver.room(ego.station)
         phase = 2 * math.pi * ego.station / ego.lap_length
         heading = (other.heading - ego.heading) if other else 0.0
-        values = [float(other is not None), gap(observation) / 100 if other else 0.0,
+        values = [float(other is not None), track_gap(ego, other) / 100 if other else 0.0,
                   (ego.speed - other.speed) / 30 if other else 0.0, ego.speed / 100,
                   other.speed / 100 if other else 0.0,
                   (ego.lane - driver.node(ego.station).offset) / 10, lane / 10, delta / 3,

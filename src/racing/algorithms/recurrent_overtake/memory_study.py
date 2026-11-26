@@ -19,13 +19,18 @@ def rollout(scenario: Scenario, carried: Policy, carry: bool) -> tuple[Episode, 
     reset = Policy(carried.network, scenario.seed)
     choices: PolicyChoices = []
 
-    def choose(observation: list[float], mask: tuple[bool, bool, bool, bool]) -> int:
-        reset.hidden = None  # PyTorch initializes both the hidden and cell state to zero.
-        ranks = carried(observation, mask), reset(observation, mask)
-        choices.append(ranks)
-        return ranks[0 if carry else 1]
+    class Selector:
+        def reset_memory(self) -> None:
+            carried.reset_memory()
+            reset.reset_memory()
 
-    episode = run_encounter(scenario, choose)
+        def __call__(self, observation: list[float], mask: tuple[bool, bool, bool, bool]) -> int:
+            reset.reset_memory()
+            ranks = carried(observation, mask), reset(observation, mask)
+            choices.append(ranks)
+            return ranks[0 if carry else 1]
+
+    episode = run_encounter(scenario, Selector())
     return episode, choices
 
 

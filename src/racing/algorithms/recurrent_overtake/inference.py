@@ -4,7 +4,13 @@ from pathlib import Path
 from pydantic import JsonValue
 
 from racing.algorithms.recurrent_overtake import Features, TacticalDriver
-from racing.algorithms.recurrent_overtake.encounters import DECISION_STEPS, Selector, baseline
+from racing.algorithms.recurrent_overtake.encounters import (
+    DECISION_STEPS,
+    Resettable,
+    Selector,
+    baseline,
+    choose_tactic,
+)
 from racing.helpers.environment import DT
 from racing.helpers.racing_dataclasses import Action, Observation, PolicyContext
 from racing.helpers.simulator import Simulator
@@ -18,9 +24,16 @@ class SelectedDriver(TacticalDriver):
         self.next_decision = 0.0
 
     def act(self, observation: Observation) -> Action:
+        epoch = self.target_epoch
+        self.refresh_target(observation)
+        if self.target_epoch != epoch:
+            self.encoder.previous_lane = None
+            if isinstance(self.selector, Resettable):
+                self.selector.reset_memory()
         if observation.time + 1e-9 >= self.next_decision:
             encoded = self.encoder.encode(observation, self)
-            self.select(self.selector(encoded, self.decision_mask(observation)), observation)
+            mask = self.decision_mask(observation)
+            self.select(choose_tactic(self.selector, encoded, mask, self.encoder.reset), observation)
             self.next_decision = observation.time + DECISION_STEPS * DT
         return super().act(observation)
 

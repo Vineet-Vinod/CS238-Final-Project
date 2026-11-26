@@ -52,3 +52,31 @@ def test_checkpoint_rejects_controller_from_older_revision(tmp_path: Path) -> No
     torch.save(checkpoint, path)
     with pytest.raises(ValueError, match='controller'):
         load_policy(path)
+
+
+def test_target_boundary_resets_both_recurrent_states_and_splits_replay() -> None:
+    from dataclasses import replace
+
+    from racing.algorithms.recurrent_overtake.encounters import choose_tactic
+    from racing.algorithms.recurrent_overtake.learning import Network, split_replay
+
+    with torch.random.fork_rng():
+        torch.manual_seed(37)
+        network = Network(TrainingConfig())
+    first, second = Policy(network, 1), Policy(network, 2)
+    mask = (True, True, False, False)
+    first([1.0] * 22, mask)
+    assert first.hidden is not None and second.hidden is None
+    choose_tactic(first, [0.0] * 22, mask, reset=True)
+    second([0.0] * 22, mask)
+    assert first.hidden is not None and second.hidden is not None
+    assert all(torch.equal(a, b) for a, b in zip(first.hidden, second.hidden, strict=True))
+
+    case = Scenario(238, 100, 30, .7, 'hold', seconds=2)
+    a, b, *_ = run_encounter(case, baseline('follow', 238)).transitions
+    a, b = replace(a, next_reset=True), replace(b, reset=True)
+    assert split_replay([a, b]) == [[a], [b]]
+    learn = Learner(TrainingConfig(batch=1, updates_per_episode=1))
+    episode = run_encounter(case, baseline('follow', 238))
+    episode.transitions = [a, b]
+    assert math.isfinite(learn.learn(episode)[0])

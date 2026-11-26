@@ -3,7 +3,13 @@ from dataclasses import replace
 from itertools import pairwise
 
 from racing.algorithms.recurrent_overtake import Features, TacticalDriver
-from racing.algorithms.recurrent_overtake.encounters import Scenario, baseline, manifest, run_encounter
+from racing.algorithms.recurrent_overtake.encounters import (
+    Scenario,
+    Selector,
+    baseline,
+    manifest,
+    run_encounter,
+)
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
 from racing.helpers.environment import RaceEnvironment
 from racing.helpers.racing_dataclasses import Observation
@@ -130,3 +136,97 @@ def test_merge_waits_for_longitudinal_clearance() -> None:
         driver.act(replace(observation, opponents=(cleared,)))
         assert driver._path_end == 0.0
         assert driver.offset == 3.0  # The return path starts smoothly rather than jumping lanes.
+
+
+def test_three_car_target_and_passing_corridor() -> None:
+    from racing.helpers.racing_dataclasses import Opponent
+
+    with RaceEnvironment(RaceConfig(racers=tuple(DriverConfig(name=name, algorithm='brake')
+                                                 for name in ('ego', 'red', 'blue')))) as env:
+        ego, red_racer, blue_racer = env.racers
+        driver = TacticalDriver(ego.simulator)
+        state = env.observations()['ego'].ego
+        for station in range(0, 5800, 10):
+            car = replace(state, station=float(station), lane=driver.reference_lane(station), speed=50)
+            blue = Opponent('blue', replace(car, station=station + 25,
+                                            lane=driver.reference_lane(station + 25)))
+            clear = Observation(0, 1 / 120, car, (blue,), ())
+            if driver.mask(clear)[2]:
+                break
+        else:
+            raise AssertionError('No left lane available for the control case')
+
+        # The environment supplies this ordering for actual cars reset onto the track.
+        ego.state = ego.simulator.reset(station, car.lane)
+        red_racer.state = red_racer.simulator.reset(station - 0.5, car.lane + 3.2)
+        blue_racer.state = blue_racer.simulator.reset(station + 25, blue.state.lane)
+        native_traffic = env.observations()['ego']
+        assert tuple(o.name for o in native_traffic.opponents) == ('red', 'blue')
+        _, native_blue = native_traffic.opponents
+        assert driver.refresh_target(native_traffic) == native_blue
+        assert not driver.mask(native_traffic)[2]
+
+        # Red appears first in the observation, but is alongside rather than ahead.
+        red = Opponent('red', replace(car, lane=car.lane + 3.2))
+        traffic = replace(clear, opponents=(red, blue))
+        assert driver.refresh_target(traffic) == blue
+        assert Features().encode(traffic, driver)[1] == .25
+        assert not driver.mask(traffic)[2]
+
+        closing_red = replace(red, state=replace(red.state, station=station - 14, speed=58))
+        assert not driver.mask(replace(traffic, opponents=(closing_red, blue)))[2]
+        assert driver.select(2, clear) == 2
+        overlapping_blue = replace(blue, state=replace(blue.state, station=station - 1))
+        ahead_red = replace(red, state=replace(red.state, station=station + 2))
+        overlap = replace(traffic, opponents=(ahead_red, overlapping_blue))
+        assert driver.refresh_target(overlap) == overlapping_blue
+        assert driver.separation(overlap) == -1
+        lost = replace(overlap, opponents=(ahead_red,))
+        assert driver.refresh_target(lost) is None
+        driver.act(lost)
+        assert driver.diagnostics.get('abort_target_lost') == 1
+        assert not driver.pass_merged
+
+
+def test_wraparound_target_and_lane_history_reset() -> None:
+    from racing.helpers.racing_dataclasses import Opponent
+
+    with Simulator(ROOT / 'Content/Data') as sim:
+        driver = TacticalDriver(sim)
+        ego = sim.reset(5888)
+        behind = Opponent('behind', replace(ego, station=5886))
+        blue = Opponent('blue', replace(ego, station=2, lane=3))
+        red = Opponent('red', replace(ego, station=8, lane=0))
+        obs = Observation(0, 1 / 120, ego, (red, behind, blue), ())
+        encoder = Features()
+        assert driver.separation(obs) == 5
+        assert encoder.encode(obs, driver)[7] == 0 and encoder.reset
+        blue = replace(blue, state=replace(blue.state, lane=5))
+        assert encoder.encode(replace(obs, opponents=(red, blue)), driver)[7] != 0
+        assert not encoder.reset
+        assert encoder.encode(replace(obs, opponents=(red, behind)), driver)[7] == 0
+        assert encoder.reset
+        assert driver.target_id == 'red'
+
+
+def test_pattern_cue_and_forced_opposite_preferences() -> None:
+    from racing.algorithms.recurrent_overtake.patterns import Pattern, run_pattern
+
+    pattern = Pattern(740000, 740000, 5419.146, 16.428, .685, 2, False, 2.821, 1.922, 1.088, 18, .181)
+    closed = replace(pattern, closes=True)
+
+    def force(tactic: int) -> Selector:
+        return lambda observation, mask: tactic if mask[tactic] else 0
+
+    open_pass = run_pattern(pattern, force(2))
+    closed_pass = run_pattern(closed, force(2))
+    closed_wait = run_pattern(closed, force(0))
+    first, second = open_pass.transitions[-1], closed_pass.transitions[-1]
+    assert first.mask == second.mask == (True, True, True, False)
+    assert first.action == second.action == 2
+    assert open_pass.clean_pass and not closed_pass.clean_pass
+    assert not closed_wait.contact and not closed_wait.off_track
+    assert first.reward > 0 and second.reward < closed_wait.transitions[-1].reward
+    assert max(abs(a - b) for a, b in zip(first.observation, second.observation, strict=True)) < .03
+    assert max(abs(a.observation[6] - b.observation[6])
+               for a, b in zip(open_pass.transitions[:-1], closed_pass.transitions[:-1], strict=True)) > .05
