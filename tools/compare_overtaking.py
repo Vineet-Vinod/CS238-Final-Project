@@ -12,10 +12,9 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from racing.algorithms.recurrent_overtake import ScriptedDefender, Settings, TacticalDriver
-from racing.algorithms.recurrent_overtake.encounters import Scenario
+from racing.algorithms.recurrent_overtake.encounters import Scenario, encounter_config, warm_up
 from racing.algorithms.recurrent_overtake.inference import make_driver
-from racing.helpers.config import ROOT, DriverConfig, RaceConfig
+from racing.helpers.config import ROOT
 from racing.helpers.environment import DT, RaceEnvironment
 from racing.helpers.racing_dataclasses import PolicyContext
 
@@ -36,21 +35,12 @@ def snapshot(revision, output):
 
 
 def encounter(scenario, label, checkpoint, jt):
-    config = RaceConfig(racers=(DriverConfig(name='attacker', algorithm='brake'),
-                                DriverConfig(name='defender', algorithm='brake')),
-                        seconds=8 + scenario.seconds + DT, laps=100, seed=scenario.seed,
-                        fail_on_invalid=True, telemetry=False)
+    config = encounter_config(scenario)
     with RaceEnvironment(config) as env:
         attacker, defender = env.racers
-        warm = TacticalDriver(attacker.simulator, Settings(version=1, pace=scenario.pace, headway=0.65, lateral_speed=1.5, pass_offset=3.0))
-        attacker.driver = warm
-        defender.driver = ScriptedDefender(defender.simulator, scenario.defender, scenario.pace)
-        for racer, station in ((attacker, scenario.station), (defender, scenario.station + scenario.gap)):
-            racer.state = racer.simulator.reset(station, warm.node(station).offset)
-        for _ in range(8 * 120):
-            env.step()
-            if attacker.failure or defender.failure:
-                raise RuntimeError('Common warmup failed: ' + str(asdict(scenario)))
+        warm = warm_up(env, scenario)
+        if attacker.failure or defender.failure:
+            raise RuntimeError('Common warmup failed: ' + str(asdict(scenario)))
         warmup_states = [asdict(r.state) for r in env.racers]
         if label.startswith('jt'):
             parameters = {'attack_pace': .9, 'pass_pace': .9, 'pace': .89} if label == 'jt-capped' else {}

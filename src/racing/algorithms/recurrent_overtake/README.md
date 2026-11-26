@@ -25,7 +25,10 @@ not frozen by this macOS snapshot. NumPy and Gymnasium are not used by this impl
 ## Reproduce the pilot
 
 All outputs must be under ignored `Build/`. Use fresh training/race directories; training refuses
-to overwrite an existing checkpoint. The commands below illustrate the original pilot layout. For a new development/evaluation split, use the version-2 manifest recipe in `CONTROLLER_V2.md`. Create one manifest and use it for every model and baseline:
+to overwrite an existing checkpoint. The commands below show how to generate a manifest.
+To use the recorded controller study split, pass `Build/racing/controller-v2/scenarios.json`.
+The historical study commands in `CONTROLLER_V2.md` predate the controller cleanup.
+Use the same manifest for every model and baseline:
 
 ```sh
 uv run --no-sync python -m racing.algorithms.recurrent_overtake manifest --output Build/racing/recurrent_overtake/pilot
@@ -52,7 +55,8 @@ is represented in the valid-action mask. The controller checks all visible oppon
 the learned tactic features describe the first visible opponent. Multi-car deployment is therefore
 a limited integration demonstration beyond the two-car training task.
 
-Each encounter begins with eight seconds of equal-pace warmup using the frozen original controller; the attacker then switches to version 2. Scripted defenders retain version-1 control. Tactical decisions then occur every
+Each encounter begins with eight seconds of equal-pace warmup. Dedicated warmup and scripted
+defender drivers reproduce the original benchmark behavior. Tactical decisions then occur every
 60 physics steps (0.5 s). The collector records bounded episodes of observation, mask, chosen action,
 discounted reward, duration, next observation/mask and terminal status. Reward is 0.1 times relative
 progress minus 0.02 per simulated second, plus 10 for a clean pass or minus 20 for contact/off-track.

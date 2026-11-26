@@ -10,10 +10,9 @@ from pathlib import Path
 from racing.algorithms.recurrent_overtake import (
     Defender,
     Features,
-    ScriptedDefender,
-    Settings,
     TacticalDriver,
 )
+from racing.algorithms.recurrent_overtake.opponents import ScriptedDefender, WarmupDriver
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
 from racing.helpers.environment import DT, RaceEnvironment
 
@@ -106,27 +105,37 @@ def baseline(name: str, seed: int) -> Selector:
     return select
 
 
+def encounter_config(scenario: Scenario) -> RaceConfig:
+    return RaceConfig(racers=(DriverConfig(name="attacker", algorithm="brake"),
+                              DriverConfig(name="defender", algorithm="brake")),
+                      seconds=scenario.seconds + 8.0 + DT, laps=100, seed=scenario.seed,
+                      fail_on_invalid=True, telemetry=False)
+
+
+def warm_up(env: RaceEnvironment, scenario: Scenario) -> WarmupDriver:
+    attacker, defender = env.racers
+    driver = WarmupDriver(attacker.simulator, scenario.pace)
+    attacker.driver = driver
+    defender.driver = ScriptedDefender(defender.simulator, scenario.defender, scenario.pace)
+    for racer, station in ((attacker, scenario.station), (defender, scenario.station + scenario.gap)):
+        racer.state = racer.simulator.reset(station, driver.node(station).offset)
+    for _ in range(8 * 120):
+        env.step()
+        if attacker.failure or defender.failure:
+            break
+    return driver
+
+
 def run_encounter(scenario: Scenario, selector: Selector) -> Episode:
-    config = RaceConfig(racers=(DriverConfig(name="attacker", algorithm="brake"),
-                                DriverConfig(name="defender", algorithm="brake")),
-                        seconds=scenario.seconds + 8.0 + DT, laps=100, seed=scenario.seed,
-                        fail_on_invalid=True, telemetry=False)
+    config = encounter_config(scenario)
     with RaceEnvironment(config) as env:
         attacker, defender = env.racers
-        # Keep the original warmup controller fixed across revisions: isolate post-warmup execution.
-        driver = TacticalDriver(attacker.simulator, Settings(version=1, pace=scenario.pace, headway=0.65))
-        opponent = ScriptedDefender(defender.simulator, scenario.defender, scenario.pace)
-        attacker.driver, defender.driver = driver, opponent
-        for racer, station in ((attacker, scenario.station), (defender, scenario.station + scenario.gap)):
-            lane = driver.node(station).offset
-            racer.state = racer.simulator.reset(station, lane)
-        for _ in range(8 * 120):
-            env.step()
-            if attacker.failure or defender.failure:
-                return Episode(scenario, [], False, False, any(r.contacts for r in env.racers),
-                               any(not r.state.on_track for r in env.racers),
-                               attacker.distance - defender.distance, env.steps * DT, env.steps,
-                               driver.abort_count, "warmup:" + (attacker.failure or defender.failure))
+        warm_up(env, scenario)
+        if attacker.failure or defender.failure:
+            return Episode(scenario, [], False, False, any(r.contacts for r in env.racers),
+                           any(not r.state.on_track for r in env.racers),
+                           attacker.distance - defender.distance, env.steps * DT, env.steps,
+                           0, "warmup:" + (attacker.failure or defender.failure))
         driver = TacticalDriver(attacker.simulator)
         attacker.driver = driver
         encoder = Features()

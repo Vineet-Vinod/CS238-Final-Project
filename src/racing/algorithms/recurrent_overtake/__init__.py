@@ -3,12 +3,11 @@ import math
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from pydantic import JsonValue
-
+from racing.helpers.config import ROOT
 from racing.helpers.drivers import clamp
 from racing.helpers.line import RacingLineDriver
 from racing.helpers.policy import load
-from racing.helpers.racing_dataclasses import Action, Node, Observation, PolicyContext
+from racing.helpers.racing_dataclasses import Action, Node, Observation
 from racing.helpers.simulator import Simulator
 
 TACTICS = ("follow", "prepare", "pass_left", "pass_right")
@@ -17,14 +16,15 @@ Defender = Literal["hold", "protect_left", "protect_right", "reactive"]
 
 @dataclass(frozen=True)
 class Settings:
-    version: int = 2
     pace: float = 0.9
     lateral_speed: float = 3.0
     pass_offset: float = 3.2
-    commitment_seconds: float = 1.5
     pass_timeout: float = 12.0
     clearance: float = 9.0
     headway: float = 0.20
+
+
+DEFAULT_SETTINGS = Settings()
 
 
 def gap(observation: Observation) -> float:
@@ -35,33 +35,10 @@ def gap(observation: Observation) -> float:
     return (other.station - ego.station + ego.lap_length / 2) % ego.lap_length - ego.lap_length / 2
 
 
-DEFAULT_SETTINGS = Settings()
-
-
-class TacticalDriver(RacingLineDriver):
-    def __init__(self, simulator: Simulator, settings: Settings = DEFAULT_SETTINGS) -> None:
-        from racing.helpers.config import ROOT
-
+class TrackDriver(RacingLineDriver):
+    def __init__(self, simulator: Simulator, pace: float) -> None:
         policy = load(ROOT / "Content/Data/silverstone.ffline", simulator)
-        super().__init__(policy, simulator.plan(), simulator.tuning(), settings.pace)
-        self.settings = settings
-        self.offset = 0.0
-        self.target = 0.0
-        self.tactic = 0
-        self.started = -100.0
-        self.abort_count = 0
-        self.merging = False
-        self.is_defender = False
-        self.diagnostics: dict[str, int] = {}
-        self._path_start = 0.0
-        self._path_origin = 0.0
-        self._path_end = 0.0
-        self._path_length = 1.0
-        self._pass_target = 0.0
-        self.opponent_history: dict[str, tuple[float, float, float]] = {}
-
-    def count(self, name: str) -> None:
-        self.diagnostics[name] = self.diagnostics.get(name, 0) + 1
+        super().__init__(policy, simulator.plan(), simulator.tuning(), pace)
 
     def node(self, station: float) -> Node:
         return self.policy.nodes[int(station % self.policy.lap_length / self.policy.lap_length
@@ -73,10 +50,28 @@ class TacticalDriver(RacingLineDriver):
         return (min(n.left - n.offset for n in nodes) - 0.4,
                 min(n.right + n.offset for n in nodes) - 0.4)
 
+
+class TacticalDriver(TrackDriver):
+    def __init__(self, simulator: Simulator, settings: Settings = DEFAULT_SETTINGS) -> None:
+        super().__init__(simulator, settings.pace)
+        self.settings = settings
+        self.offset = 0.0
+        self.tactic = 0
+        self.started = -100.0
+        self.abort_count = 0
+        self.merging = False
+        self.diagnostics: dict[str, int] = {}
+        self._path_start = 0.0
+        self._path_origin = 0.0
+        self._path_end = 0.0
+        self._path_length = 1.0
+        self._pass_target = 0.0
+        self.opponent_history: dict[str, tuple[float, float, float]] = {}
+
+    def count(self, name: str) -> None:
+        self.diagnostics[name] = self.diagnostics.get(name, 0) + 1
+
     def mask(self, observation: Observation) -> tuple[bool, bool, bool, bool]:
-        if self.settings.version == 1:
-            left, right = self.room(observation.ego.station)
-            return True, True, left >= self.settings.pass_offset, right >= self.settings.pass_offset
         if not observation.opponents or self.merging:
             return True, True, False, False
         separation = gap(observation)
@@ -96,19 +91,16 @@ class TacticalDriver(RacingLineDriver):
     def decision_mask(self, observation: Observation) -> tuple[bool, bool, bool, bool]:
         mask = self.mask(observation)
         if self.tactic >= 2:
-            if not mask[self.tactic] and self.settings.version == 2:
+            if not mask[self.tactic]:
                 return True, True, False, False
-            if mask[self.tactic] and (self.settings.version == 2 or
-                                      observation.time - self.started < self.settings.commitment_seconds):
-                return (False, False, self.tactic == 2, self.tactic == 3)
+            return False, False, self.tactic == 2, self.tactic == 3
         return mask
 
     def select(self, tactic: int, observation: Observation) -> int:
         self.count("decisions")
         if tactic not in range(4):
             raise ValueError("Tactic must be one of four action indices")
-        if (self.tactic >= 2 and self.mask(observation)[self.tactic]
-                and (self.settings.version == 2 or observation.time - self.started < self.settings.commitment_seconds)):
+        if self.tactic >= 2 and self.mask(observation)[self.tactic]:
             return self.tactic
         allowed = self.decision_mask(observation)
         if not allowed[tactic]:
@@ -116,26 +108,18 @@ class TacticalDriver(RacingLineDriver):
         chosen = tactic if allowed[tactic] else 0
         if chosen != self.tactic:
             self.started = observation.time
-        if self.settings.version == 2:
-            if self.tactic >= 2 and chosen >= 2 and chosen != self.tactic:
-                chosen = 0  # Return to the line before crossing to the opposite side.
-            if self.tactic >= 2 and chosen < 2:
-                reason = ("clearance" if gap(observation) < -self.settings.clearance else
-                          "room" if not self.mask(observation)[self.tactic] else "policy")
-                self.count("merge_clearance" if reason == "clearance" else "abort_" + reason)
-                self.abort_count += int(reason != "clearance")
-                self.merging = True
-            if chosen >= 2 and chosen != self.tactic:
-                self._pass_target = self.candidate(observation, chosen)
-                self.count("pass_starts")
+        if self.tactic >= 2 and chosen < 2:
+            cleared = gap(observation) < -self.settings.clearance
+            self.count("merge_clearance" if cleared else "abort_room")
+            self.abort_count += int(not cleared)
+            self.merging = True
+        if chosen >= 2 and chosen != self.tactic:
+            self._pass_target = self.candidate(observation, chosen)
+            self.count("pass_starts")
         self.tactic = chosen
         return chosen
 
     def sample(self, station: float) -> tuple[float, float, float]:
-        if self.settings.version == 1:
-            x, y, speed = super().sample(station)
-            node = self.node(station)
-            return x - node.tangent_y * self.offset, y + node.tangent_x * self.offset, speed * (1 - 0.025 * abs(self.offset))
         x, y = self.path_point(station)
         speed = super().sample(station)[2]
         if abs(self._path_end) > 0.1 or abs(self._path_origin) > 0.1:
@@ -151,48 +135,6 @@ class TacticalDriver(RacingLineDriver):
             if added > 1e-6:
                 speed = min(speed, math.sqrt(10.0 / added))
         return x, y, speed
-
-    def _legacy_act(self, observation: Observation) -> Action:
-        self.count("physics_steps")
-        passing = self.tactic >= 2
-        if passing:
-            self.count("passing_steps")
-        separation = gap(observation)
-        unsafe = passing and (not self.mask(observation)[self.tactic]
-                              or observation.time - self.started > self.settings.pass_timeout)
-        if unsafe or (passing and not self.is_defender and separation < -self.settings.clearance):
-            if unsafe:
-                self.count("abort_room" if not self.mask(observation)[self.tactic] else "abort_timeout")
-            self.abort_count += int(unsafe)
-            self.tactic = 0
-            self.merging = True
-        requested = (0.0, 0.0, self.settings.pass_offset, -self.settings.pass_offset)[self.tactic]
-        # Do not merge across an overlapping car, including after an abort.
-        if abs(separation) < self.settings.clearance and abs(self.offset) > 2.5 and requested == 0:
-            requested = self.offset
-        self.target = requested
-        maximum = self.settings.lateral_speed * observation.dt
-        self.offset += clamp(self.target - self.offset, -maximum, maximum)
-        self.merging = self.merging and abs(self.offset) > 0.1
-        action = super().act(observation)
-        throttle, brake = action.throttle, action.brake
-        for opponent in observation.opponents:
-            other = opponent.state
-            ego = observation.ego
-            distance = (other.station - ego.station + ego.lap_length / 2) % ego.lap_length - ego.lap_length / 2
-            if distance <= 0 or abs(other.lane - ego.lane) > 2.8:
-                continue
-            desired = 6 + max(0.0, ego.speed) * self.settings.headway
-            if self.tactic == 1:
-                desired += 12
-            target_speed = max(0.0, other.speed + (distance - 5 - desired) * 0.65)
-            difference = target_speed - ego.speed
-            throttle = min(throttle, clamp(difference / 5))
-            brake = max(brake, clamp(-difference / 12))
-        if throttle < action.throttle or brake > action.brake:
-            self.count("shield_steps")
-        return replace(action, throttle=throttle, brake=brake)
-
 
     def geometry(self, station: float) -> tuple[float, float, float, float]:
         coordinate = station % self.policy.lap_length / self.policy.lap_length * len(self.policy.nodes)
@@ -243,11 +185,8 @@ class TacticalDriver(RacingLineDriver):
         self._path_origin = current
         self._path_end = target
         self._path_length = max(60, 1.875 * abs(target - current) * max(20, car.speed) / self.settings.lateral_speed)
-        self.target = target
 
     def act(self, observation: Observation) -> Action:
-        if self.settings.version == 1:
-            return self._legacy_act(observation)
         self.count("physics_steps")
         car = observation.ego
         separation = gap(observation)
@@ -309,7 +248,6 @@ class TacticalDriver(RacingLineDriver):
                 overlaps |= abs(ego_lane - other_lane) < footprint
             if not overlaps:
                 continue
-            closing = max(0.0, car.speed - other.speed)
             desired = 4 + max(0, car.speed) * self.settings.headway + closing ** 2 / 20
             if self.tactic == 1:
                 desired += 12
@@ -319,25 +257,6 @@ class TacticalDriver(RacingLineDriver):
         if throttle < action.throttle or brake > action.brake:
             self.count("shield_steps")
         return replace(action, throttle=throttle, brake=brake)
-
-
-class ScriptedDefender(TacticalDriver):
-    def __init__(self, simulator: Simulator, kind: Defender, pace: float) -> None:
-        super().__init__(simulator, Settings(version=1, pace=pace, lateral_speed=0.65, pass_offset=2.5, headway=0.65))
-        self.kind = kind
-        self.is_defender = True
-
-    def act(self, observation: Observation) -> Action:
-        distance = gap(observation)
-        # Show a preference, return to neutral, then defend again. The type is never an input feature.
-        threatened = (-65 < distance < -18 and observation.time % 12 < 5
-                      and observation.ego.brake < 0.1)
-        side = {"hold": 0, "protect_left": 2, "protect_right": 3, "reactive": 0}[self.kind]
-        if self.kind == "reactive" and observation.opponents:
-            other = observation.opponents[0].state
-            side = 2 if other.lane > observation.ego.lane else 3
-        self.select(side if threatened else 0, observation)
-        return super().act(observation)
 
 
 class Features:
@@ -363,10 +282,3 @@ class Features:
         values.extend(driver.sample(ego.station + distance)[2] / 100 for distance in (0, 50, 100))
         values.extend(float(driver.tactic == index) for index in range(4))
         return [clamp(value, -5, 5) for value in values]
-
-
-def make_driver(context: PolicyContext, parameters: dict[str, JsonValue]) -> TacticalDriver:
-    if parameters:
-        raise ValueError("Tactical factory currently takes no parameters; use the encounter runner")
-    with Simulator(context.data) as simulator:
-        return TacticalDriver(simulator)

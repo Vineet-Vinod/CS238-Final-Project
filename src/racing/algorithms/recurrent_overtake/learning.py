@@ -17,6 +17,9 @@ from racing.algorithms.recurrent_overtake.encounters import GAMMA, Episode, Tran
 
 Hidden = tuple[Tensor, Tensor] | None
 
+# Retain the controller metadata stored by existing checkpoints.
+CONTROLLER_METADATA = {**asdict(Settings()), 'version': 2, 'commitment_seconds': 1.5}
+
 
 @dataclass(frozen=True)
 class TrainingConfig:
@@ -151,7 +154,7 @@ class Learner:
                     'target': self.target.state_dict(), 'optimizer': self.optimizer.state_dict(),
                     'updates': self.updates, 'episodes': episodes, 'scenarios': list(scenarios),
                     'actions': TACTICS, 'feature_encoding': 'physical-scales-v1-22',
-                    'controller': asdict(Settings()), 'gamma': GAMMA}, temporary)
+                    'controller': CONTROLLER_METADATA, 'gamma': GAMMA}, temporary)
         temporary.replace(path)
 
 
@@ -162,7 +165,7 @@ def load_policy(path: Path, seed: int = 0) -> Policy:
         raise ValueError('Unsupported checkpoint schema')
     if checkpoint['feature_encoding'] != 'physical-scales-v1-22':
         raise ValueError('Unsupported feature encoding')
-    if checkpoint['controller'] != asdict(Settings()) or checkpoint['gamma'] != GAMMA:
+    if checkpoint['controller'] != CONTROLLER_METADATA or checkpoint['gamma'] != GAMMA:
         raise ValueError('Checkpoint controller or discount differs from this implementation')
     network = Network(TrainingConfig(**checkpoint['config']))
     network.load_state_dict(checkpoint['network'])
