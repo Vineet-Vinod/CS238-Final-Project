@@ -7,12 +7,13 @@ import pytest
 
 torch = pytest.importorskip('torch')
 
-from racing.algorithms.recurrent_overtake.encounters import Scenario, baseline, run_encounter
+from racing.algorithms.recurrent_overtake.encounters import Scenario, Transition, baseline, run_encounter
 from racing.algorithms.recurrent_overtake.learning import (
     Learner,
     Policy,
     TrainingConfig,
     load_policy,
+    tactic_loss,
     targets,
 )
 
@@ -22,6 +23,29 @@ def test_masks_and_terminal_targets() -> None:
                      torch.tensor([[1., 1000., 3., 0.], [1., 1000., 3., 0.]]),
                      torch.tensor([[True, False, True, False], [True, False, True, False]]))
     assert actual.tolist() == pytest.approx([2 + 0.99 ** 2 * 3, 2])
+
+
+def test_decision_loss_groups_have_equal_weight_and_gradient_reaches_prefix() -> None:
+    from racing.algorithms.recurrent_overtake.learning import Network
+
+    forced = (True, False, False, False)
+    choice = (True, True, True, False)
+    segment = [Transition([0.] * 22, mask, 0, 0., 1., [0.] * 22, forced, False)
+               for mask in (forced, forced, choice)]
+    prediction = torch.tensor([0., 0., 4.])
+    target = torch.zeros(3)
+    assert float(tactic_loss(prediction, target, segment, None)) == pytest.approx(3.5 / 3)
+    assert float(tactic_loss(prediction, target, segment, .5)) == pytest.approx(3.5 / 2)
+    assert float(tactic_loss(prediction[:2], target[:2], segment[:2], .5)) == 0
+
+    with torch.random.fork_rng():
+        torch.manual_seed(37)
+        network = Network(TrainingConfig())
+    sequence = torch.ones((1, 3, 22), requires_grad=True)
+    q, _ = network(sequence)
+    only_decision = tactic_loss(q[0, :, 0], torch.full((3,), 10.), segment, 1.)
+    only_decision.backward()  # type: ignore[no-untyped-call]
+    assert float(sequence.grad[0, 0].abs().sum()) > 0
 
 
 @pytest.mark.parametrize('model', ['dqn', 'drqn'])

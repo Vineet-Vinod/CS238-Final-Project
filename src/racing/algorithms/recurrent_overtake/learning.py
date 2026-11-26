@@ -36,6 +36,11 @@ class TrainingConfig:
     updates_per_episode: int = 8
     target_interval: int = 100
     full_history: bool = False
+    decision_loss_weight: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.decision_loss_weight is not None and not 0 <= self.decision_loss_weight <= 1:
+            raise ValueError('Decision loss weight must be between 0 and 1')
 
 
 class Network(nn.Module):
@@ -62,6 +67,17 @@ def masked_max(q: Tensor, mask: Tensor) -> Tensor:
 def targets(rewards: Tensor, durations: Tensor, terminal: Tensor, next_q: Tensor, masks: Tensor) -> Tensor:
     continuation = masked_max(next_q, masks)
     return rewards + torch.where(terminal, 0.0, GAMMA ** durations * continuation)
+
+
+def tactic_loss(prediction: Tensor, expected: Tensor, segment: Sequence[Transition],
+                decision_weight: float | None) -> Tensor:
+    if decision_weight is not None:
+        choices = [any(t.mask[:2]) and any(t.mask[2:]) for t in segment]
+        if any(choices) and not all(choices):
+            mask = torch.tensor(choices, dtype=torch.bool, device=prediction.device)
+            per_step = nn.functional.smooth_l1_loss(prediction, expected, reduction='none')
+            return decision_weight * per_step[mask].mean() + (1 - decision_weight) * per_step[~mask].mean()
+    return nn.functional.smooth_l1_loss(prediction, expected)
 
 
 class Policy:
@@ -140,7 +156,7 @@ class Learner:
                                    torch.tensor([t.duration for t in segment]),
                                    torch.tensor([t.terminal for t in segment]), next_q,
                                    torch.tensor([t.next_mask for t in segment], dtype=torch.bool))
-            losses.append(nn.functional.smooth_l1_loss(prediction, expected))
+            losses.append(tactic_loss(prediction, expected, segment, self.config.decision_loss_weight))
         loss = torch.stack(losses).mean()
         if not bool(torch.isfinite(loss)):
             raise RuntimeError('Nonfinite training loss')
@@ -162,7 +178,10 @@ class Learner:
     def save(self, path: Path, scenarios: Sequence[dict[str, object]], episodes: int) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix('.tmp')
-        torch.save({'version': 1, 'config': asdict(self.config), 'network': self.network.state_dict(),
+        config = asdict(self.config)
+        if self.config.decision_loss_weight is None:
+            del config['decision_loss_weight']
+        torch.save({'version': 1, 'config': config, 'network': self.network.state_dict(),
                     'target': self.target.state_dict(), 'optimizer': self.optimizer.state_dict(),
                     'updates': self.updates, 'episodes': episodes, 'scenarios': list(scenarios),
                     'actions': TACTICS, 'feature_encoding': 'physical-scales-v1-22',

@@ -105,14 +105,15 @@ def freeze(output: Path) -> None:
 
 
 def train(manifest: dict[str, Any], output: Path, model: Literal['dqn', 'drqn'], seed: int,
-          count: int, exploration_episodes: int | None = None, save_at: tuple[int, ...] = ()) -> None:
+          count: int, exploration_episodes: int | None = None, save_at: tuple[int, ...] = (),
+          decision_loss_weight: float | None = None) -> None:
     exploration_episodes = count if exploration_episodes is None else exploration_episodes
     if count < 1 or exploration_episodes < 1 or any(not 1 <= step <= count for step in save_at):
         raise ValueError('Encounter budgets and checkpoint iterations must be positive and in range')
     output.mkdir(parents=True, exist_ok=False)
     training = [Pattern(**row) for row in manifest['train']]
     learner = Learner(TrainingConfig(model=model, seed=seed, window=manifest['replay_window'],
-                                     burn_in=0, full_history=True))
+                                     burn_in=0, full_history=True, decision_loss_weight=decision_loss_weight))
     order = random.Random(seed)
     history = []
     simulator_steps = 0
@@ -234,6 +235,7 @@ def main() -> None:
     parser.add_argument('--episodes', type=int, default=200)
     parser.add_argument('--exploration-episodes', type=int, help='Budget used to compute epsilon decay')
     parser.add_argument('--save-at', type=int, nargs='+', default=(), help='Checkpoint after these iterations')
+    parser.add_argument('--decision-loss-weight', type=float, help='Loss share for pass-or-wait choices')
     args = parser.parse_args()
     root = args.root.resolve()
     root.relative_to(ROOT / 'Build')
@@ -243,7 +245,7 @@ def main() -> None:
     manifest = json.loads((root / 'scenarios.json').read_text())
     if args.command == 'train':
         train(manifest, root / f'{args.model}-{args.seed}', args.model, args.seed, args.episodes,
-              args.exploration_episodes, tuple(args.save_at))
+              args.exploration_episodes, tuple(args.save_at), args.decision_loss_weight)
     else:
         evaluate(manifest, root, root / 'evaluation')
 
