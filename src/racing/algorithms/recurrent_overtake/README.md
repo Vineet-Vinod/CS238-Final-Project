@@ -88,6 +88,21 @@ inference; exact training resume with replay and RNG state is not implemented. E
 a fresh hidden state at each encounter and disables exploration. Artifacts and runtime package
 snapshots from the measured pilot are under `Build/racing/recurrent_overtake/`.
 
+## DRQN memory study
+
+Run the existing seed 824 and 825 checkpoints on the recorded development scenarios:
+
+```sh
+uv run --no-sync python -m racing.algorithms.recurrent_overtake.memory_study --output Build/racing/drqn-memory-study
+```
+
+Each start runs twice, with accumulated LSTM state and with both state tensors reset at
+every decision. Both variants rank the same observation and mask at each step of each
+rollout. The first entry in each saved choice pair uses accumulated state and the second
+uses zero state. The study excludes forced actions and reports wait versus attempt counts
+when both groups are available. It counts left/right changes when both policies choose to
+pass and both directions are valid. The held-out split stays reserved for final evaluation.
+
 ## Full races and policy integration
 
 ```sh
