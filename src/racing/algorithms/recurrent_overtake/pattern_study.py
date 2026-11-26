@@ -105,29 +105,46 @@ def freeze(output: Path) -> None:
 
 
 def train(manifest: dict[str, Any], output: Path, model: Literal['dqn', 'drqn'], seed: int,
-          count: int) -> None:
+          count: int, exploration_episodes: int | None = None, save_at: tuple[int, ...] = ()) -> None:
+    exploration_episodes = count if exploration_episodes is None else exploration_episodes
+    if count < 1 or exploration_episodes < 1 or any(not 1 <= step <= count for step in save_at):
+        raise ValueError('Encounter budgets and checkpoint iterations must be positive and in range')
     output.mkdir(parents=True, exist_ok=False)
     training = [Pattern(**row) for row in manifest['train']]
     learner = Learner(TrainingConfig(model=model, seed=seed, window=manifest['replay_window'],
                                      burn_in=0, full_history=True))
     order = random.Random(seed)
     history = []
+    simulator_steps = 0
     started = time.monotonic()
-    for index in range(count):
-        if index % len(training) == 0:
-            order.shuffle(training)
-        pattern = training[index % len(training)]
-        epsilon = max(.12, 1 - index / max(1, count * .8))
-        policy = Policy(learner.network, seed + index, epsilon)
-        episode = run_pattern(pattern, policy)
-        losses = learner.learn(episode)
-        history.append({'pattern': asdict(pattern), 'epsilon': epsilon, 'outcome': end(episode),
-                        'steps': episode.steps, 'losses': losses})
-        if (index + 1) % 50 == 0:
-            print(f'{model} {seed} completed {index + 1}/{count}', flush=True)
+    with (output / 'encounters.jsonl').open('w', buffering=1) as log:
+        for index in range(count):
+            if index % len(training) == 0:
+                order.shuffle(training)
+            pattern = training[index % len(training)]
+            epsilon = max(.12, 1 - index / max(1, exploration_episodes * .8))
+            policy = Policy(learner.network, seed + index, epsilon)
+            episode = run_pattern(pattern, policy)
+            losses = learner.learn(episode)
+            simulator_steps += episode.steps
+            iteration = index + 1
+            row = {'iteration': iteration, 'pattern': asdict(pattern), 'epsilon': epsilon, 'outcome': end(episode),
+                   'reward': sum(transition.reward for transition in episode.transitions),
+                   'steps': episode.steps, 'losses': losses}
+            history.append(row)
+            log.write(json.dumps(row, allow_nan=False) + '\n')
+            if iteration in save_at:
+                checkpoint = output / 'checkpoints' / f'{iteration:04d}.pt'
+                learner.save(checkpoint, manifest['train'], iteration)
+                write_json(checkpoint.with_suffix('.json'), {'encounters': iteration,
+                           'simulator_steps': simulator_steps, 'optimizer_updates': learner.updates,
+                           'wall_seconds': time.monotonic() - started})
+            if iteration % 50 == 0:
+                print(f'{model} {seed} completed {iteration}/{count}', flush=True)
     learner.save(output / 'checkpoint.pt', manifest['train'], count)
     write_json(output / 'training.json', {'config': asdict(learner.config), 'encounters': count,
-               'simulator_steps': sum(row['steps'] for row in history), 'optimizer_updates': learner.updates,
+               'exploration_episodes': exploration_episodes,
+               'simulator_steps': simulator_steps, 'optimizer_updates': learner.updates,
                'wall_seconds': time.monotonic() - started, 'history': history})
 
 
@@ -215,6 +232,8 @@ def main() -> None:
     parser.add_argument('--model', choices=('dqn', 'drqn'), default='drqn')
     parser.add_argument('--seed', type=int, default=824)
     parser.add_argument('--episodes', type=int, default=200)
+    parser.add_argument('--exploration-episodes', type=int, help='Budget used to compute epsilon decay')
+    parser.add_argument('--save-at', type=int, nargs='+', default=(), help='Checkpoint after these iterations')
     args = parser.parse_args()
     root = args.root.resolve()
     root.relative_to(ROOT / 'Build')
@@ -223,7 +242,8 @@ def main() -> None:
         return
     manifest = json.loads((root / 'scenarios.json').read_text())
     if args.command == 'train':
-        train(manifest, root / f'{args.model}-{args.seed}', args.model, args.seed, args.episodes)
+        train(manifest, root / f'{args.model}-{args.seed}', args.model, args.seed, args.episodes,
+              args.exploration_episodes, tuple(args.save_at))
     else:
         evaluate(manifest, root, root / 'evaluation')
 
