@@ -162,6 +162,8 @@ void AFormulaTrialPawn::BeginPlay() {
     FString pythonAddress;
     if (FParse::Value(FCommandLine::Get(), TEXT("FFPythonSocket="), pythonAddress)) {
         PythonBridge = MakeUnique<FFPythonBridge>(TCHAR_TO_UTF8(*pythonAddress));
+        Paused = FParse::Param(FCommandLine::Get(), TEXT("FFStartPaused"));
+        if (FParse::Param(FCommandLine::Get(), TEXT("FFAutomaticGears"))) Automatic = true;
     }
     float station = RacingDrive ? 0.01f : Simulation.trial.startStation + Simulation.lapLength - 20.0f;
     FParse::Value(FCommandLine::Get(), TEXT("FFStation="), station);

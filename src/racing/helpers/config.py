@@ -25,6 +25,7 @@ class RaceConfig(BaseModel):
     racers: tuple[DriverConfig, ...] = Field(default=(DriverConfig(name="baseline"),), min_length=1, max_length=16)
     laps: int = Field(default=3, ge=1, le=10000)
     mode: Literal["headless", "live"] = "headless"
+    grid: Literal["single_file", "staggered"] = "single_file"
     seed: int = Field(default=42, ge=0, le=4294967295)
     seconds: float = Field(default=900, gt=0, le=43200)
     output: Path = ROOT / "Build/racing/session"
@@ -33,6 +34,8 @@ class RaceConfig(BaseModel):
     fail_on_invalid: bool = False
     opponent_range: float = Field(default=200, gt=0, le=10000)
     follow: str | None = None
+    start_paused: bool = False
+    automatic_gears: bool = False
     telemetry: bool = True
 
     @model_validator(mode="after")
@@ -46,6 +49,10 @@ class RaceConfig(BaseModel):
             raise ValueError("Only one local human is supported")
         if humans and self.mode != "live":
             raise ValueError("Human racers require live mode")
+        if self.start_paused and self.mode != "live":
+            raise ValueError("Starting paused requires live mode")
+        if self.automatic_gears and not humans:
+            raise ValueError("Automatic gears require a human racer")
         if self.follow is not None and self.follow not in names:
             raise ValueError("follow must name a configured racer")
         if humans and self.follow is not None and self.follow != humans[0]:

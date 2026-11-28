@@ -5,8 +5,8 @@ ulimit -c 0
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 action="${1:-help}"
 case "$action" in
-    help|-h|--help) echo 'Usage: tools/unreal.sh build|package|run [GAME_ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'; exit 0 ;;
-    build|package|run|native|python-env) ;;
+    help|-h|--help) echo 'Usage: tools/unreal.sh build|package|run [GAME_ARGS]|race COMMAND [ARGS]|native COMMAND [ARGS]|python-env UV_ARGS'; exit 0 ;;
+    build|package|run|native|python-env|race) ;;
     *) echo "Operation $action is only available in the Linux developer tools." >&2; exit 2 ;;
 esac
 if [[ "$(uname -s)" != Darwin ]]; then
@@ -57,6 +57,11 @@ case "$action" in
         UV_PYTHON_DOWNLOADS=automatic uv python install 3.12 --no-bin
         uv "${@:2}"
         ;;
+    race)
+        cd "$repo_root"
+        export FF_RACE_GUARDED=1
+        "${@:2}"
+        ;;
     native)
         cd "$repo_root"
         "${@:2}"
@@ -69,11 +74,12 @@ case "$action" in
             -noP4 -platform=Mac -clientconfig=Development -build -cook -stage -pak -iostore \
             -compressed -unattended -utf8output -nocompileuat -nodebuginfo \
             "-stagingdirectory=$repo_root/Binaries/Package" '-ubtargs=-MaxParallelActions=1 -NoUBA' \
-            "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$repo_root/Build/DerivedDataCache\" -ShaderWorkingDir=\"$local_root/shaders\" -abslog=\"$local_root/logs/cook.log\""
-        if grep -Eq 'Failed to compile Material|ShaderCompileWorker.*crash|Fatal error:' "$local_root/logs/cook.log"; then
+            "-AdditionalCookerOptions=-partialgc -notraceserver -NoCrashDialog -NoAnalytics -DDC=InstalledNoZenLocalFallback -NoSharedDDC -LocalDataCachePath=\"$repo_root/Build/DerivedDataCache\" -ShaderWorkingDir=\"$local_root/shaders\""
+        if grep -Eq 'Failed to compile Material|ShaderCompileWorker.*crash|Fatal error:' "$uebp_LogFolder/Log.txt"; then
             echo 'Cook has shader errors.' >&2
             exit 1
         fi
+        (cd "$repo_root" && shasum -a 256 src/racing/helpers/bridge.cpp src/racing/helpers/bridge.hpp Source/FormulaForge/FFGame.cpp Source/FormulaForge/FFGame.h Source/FormulaForge/FFTrialHUD.cpp) > "$repo_root/Binaries/Package/python-bridge.sha256"
         ;;
     run)
         game="$repo_root/Binaries/Package/Mac/FormulaForge.app/Contents/MacOS/FormulaForge"

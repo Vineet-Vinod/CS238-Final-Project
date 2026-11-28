@@ -1,0 +1,17 @@
+{
+  "mode": "live",
+  "laps": 3,
+  "follow": "You",
+  "start_paused": true,
+  "automatic_gears": true,
+  "racers": [
+    {
+      "name": "DRQN",
+      "algorithm": "racing.algorithms.recurrent_overtake.inference:make_driver",
+      "parameters": {
+        "checkpoint": "Build/racing/003-defender-decision-weight/drqn-825/checkpoint.pt"
+      }
+    },
+    {"name": "You", "algorithm": "human"}
+  ]
+}

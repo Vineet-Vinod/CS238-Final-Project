@@ -3,6 +3,7 @@ import socket
 import struct
 import sys
 from dataclasses import replace
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -123,6 +124,19 @@ def test_joint_observations_reset_and_action_override() -> None:
         assert environment.racers[0].state.speed > environment.racers[1].state.speed
         with pytest.raises(ValueError, match="Unknown racers"):
             environment.step({"typo": Action()})
+
+
+def test_staggered_grid_has_clear_alternating_slots() -> None:
+    config = RaceConfig(grid="staggered", racers=tuple(
+        DriverConfig(name=f"car-{index}", algorithm="brake") for index in range(6)))
+    with RaceEnvironment(config) as environment:
+        cars = [racer.state for racer in environment.racers]
+        for index, car in enumerate(cars):
+            setback = (cars[0].station - car.station) % car.lap_length
+            assert setback == pytest.approx(index * 8.0, abs=0.02)
+            assert car.lane == pytest.approx(-2.5 if index % 2 == 0 else 2.5, abs=0.02)
+            assert car.on_track
+        assert not any(car_contact(first, second) for first, second in combinations(cars, 2))
 
 
 def test_human_actions_and_observation_range() -> None:

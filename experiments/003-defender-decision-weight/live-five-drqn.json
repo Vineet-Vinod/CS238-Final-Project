@@ -1,0 +1,36 @@
+{
+  "mode": "live",
+  "grid": "staggered",
+  "laps": 3,
+  "follow": "You",
+  "start_paused": true,
+  "automatic_gears": true,
+  "racers": [
+    {
+      "name": "DRQN-1",
+      "algorithm": "racing.algorithms.recurrent_overtake.inference:make_driver",
+      "parameters": {"checkpoint": "Build/racing/003-defender-decision-weight/drqn-825/checkpoint.pt"}
+    },
+    {
+      "name": "DRQN-2",
+      "algorithm": "racing.algorithms.recurrent_overtake.inference:make_driver",
+      "parameters": {"checkpoint": "Build/racing/003-defender-decision-weight/drqn-825/checkpoint.pt"}
+    },
+    {
+      "name": "DRQN-3",
+      "algorithm": "racing.algorithms.recurrent_overtake.inference:make_driver",
+      "parameters": {"checkpoint": "Build/racing/003-defender-decision-weight/drqn-825/checkpoint.pt"}
+    },
+    {
+      "name": "DRQN-4",
+      "algorithm": "racing.algorithms.recurrent_overtake.inference:make_driver",
+      "parameters": {"checkpoint": "Build/racing/003-defender-decision-weight/drqn-825/checkpoint.pt"}
+    },
+    {
+      "name": "DRQN-5",
+      "algorithm": "racing.algorithms.recurrent_overtake.inference:make_driver",
+      "parameters": {"checkpoint": "Build/racing/003-defender-decision-weight/drqn-825/checkpoint.pt"}
+    },
+    {"name": "You", "algorithm": "human"}
+  ]
+}

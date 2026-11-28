@@ -74,6 +74,8 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
         self.racers.clear()
         self.steps = 0
         self.reason = "running"
+        staggered = self.config.grid == "staggered"
+        grid_spacing = 8.0 if staggered else 7.0
         try:
             for index, config in enumerate(self.config.racers):
                 simulator = self._simulators[index] if self._simulators is not None else (
@@ -82,7 +84,10 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
                     length = simulator.state().lap_length
                     self.track = tuple(TrackPoint(i * length / 1024, *sample)
                                        for i, sample in enumerate(simulator.samples(1024)))
-                state = simulator.reset(0.01 - index * 7.0)
+                lane = 0.0
+                if staggered:
+                    lane = -2.5 if index % 2 == 0 else 2.5
+                state = simulator.reset(0.01 - index * grid_spacing, lane)
                 context = PolicyContext(config.name, (self.config.seed + index) % 4294967296,
                                         state.lap_length, self.track, self.config.data)
                 driver = create_driver(config, context)

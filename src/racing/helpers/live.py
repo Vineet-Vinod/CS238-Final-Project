@@ -4,6 +4,7 @@ import secrets
 import socket
 import struct
 import subprocess
+import sys
 import time
 from contextlib import AbstractContextManager
 from types import TracebackType
@@ -72,10 +73,12 @@ class LiveSession(AbstractContextManager["LiveSession"]):
 
     def _launch(self) -> None:
         if os.environ.get("FF_RACE_GUARDED") != "1":
-            raise RuntimeError("Use make race-live so Python and Unreal share one memory guard")
+            raise RuntimeError("Launch the live session through tools/unreal.sh race")
         if struct.pack("=I", 1) != struct.pack("<I", 1):
             raise RuntimeError("Live protocol requires a little-endian host")
         game = ROOT / "Binaries/Package/Linux/FormulaForge/Binaries/Linux/FormulaForge"
+        if sys.platform == "darwin":
+            game = ROOT / "Binaries/Package/Mac/FormulaForge.app/Contents/MacOS/FormulaForge"
         if not game.is_file():
             raise RuntimeError("Run make package first to build Unreal with the Python bridge")
         manifest = ROOT / "Binaries/Package/python-bridge.sha256"
@@ -83,11 +86,18 @@ class LiveSession(AbstractContextManager["LiveSession"]):
                            for name in LIVE_SOURCES)
         if not manifest.is_file() or manifest.read_text() != expected:
             raise RuntimeError("The packaged Python bridge differs from src; run make package to rebuild it")
-        address = f"ffrace-{os.getpid()}-{secrets.token_hex(8)}"
-        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.listener.bind("\0" + address)
-        self.listener.listen(1)
-        self.listener.settimeout(0.5)
+        game_socket = None
+        if sys.platform == "darwin":
+            # Pass a private connection into the sandboxed app, avoiding pathname access.
+            self.connection, game_socket = socket.socketpair()
+            self.connection.settimeout(0.5)
+            address = str(game_socket.fileno())
+        else:
+            address = f"ffrace-{os.getpid()}-{secrets.token_hex(8)}"
+            self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.listener.bind("\0" + address)
+            self.listener.listen(1)
+            self.listener.settimeout(0.5)
         local = ROOT / "Build/unreal"
         command = [str(game), f"-FFPythonSocket={address}", "-windowed", "-ResX=1600", "-ResY=900",
                    "-SaveToUserDir", f"-UserDir={ROOT / 'Build'}/", f"-ShaderWorkingDir={local / 'shaders'}/",
@@ -95,19 +105,32 @@ class LiveSession(AbstractContextManager["LiveSession"]):
                    "-SCCProvider=None", "-NoSplash", "-NoSound", "-NoCrashDialog", "-NoAnalytics",
                    "-notraceserver", "-unattended", f"-abslog={self.config.output.resolve() / 'unreal.log'}",
                    "-ExecCmds=t.MaxFPS 60"]
-        self.process = subprocess.Popen(command, cwd=ROOT, stdout=self._log, stderr=subprocess.STDOUT)
+        if self.config.start_paused:
+            command.append("-FFStartPaused")
+        if self.config.automatic_gears:
+            command.append("-FFAutomaticGears")
+        launch_log = self.config.output / "unreal-launch.log"
+        try:
+            self.process = subprocess.Popen(command, cwd=ROOT, stdout=self._log, stderr=subprocess.STDOUT,
+                                            pass_fds=(game_socket.fileno(),) if game_socket else ())
+        finally:
+            if game_socket:
+                game_socket.close()
         deadline = time.monotonic() + 180
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
-                raise RuntimeError(f"Unreal exited before connecting. See {self.config.output / 'unreal.log'}")
+                raise RuntimeError(f"Unreal exited before connecting. See {launch_log}")
             try:
-                self.connection, _ = self.listener.accept()
+                if self.listener:
+                    self.connection, _ = self.listener.accept()
+                elif self.connection is None or self.connection.recv(1) != b"R":
+                    raise RuntimeError(f"Unreal did not acknowledge the Mac bridge. See {launch_log}")
                 self.connection.settimeout(120)
                 self._started = time.monotonic()
                 return
             except TimeoutError:
                 continue
-        raise TimeoutError("Unreal did not connect within 180 seconds")
+        raise TimeoutError(f"Unreal did not connect within 180 seconds. See {launch_log}")
 
     def exchange(self, environment: RaceEnvironment) -> HumanInput:
         if self.connection is None:

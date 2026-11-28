@@ -175,3 +175,34 @@ Recorded checkpoints, encounter logs, extracted state vectors, and raw evaluatio
 are under `Build/racing/003-defender-decision-weight/`. The parent outputs remain available
 under `Build/racing/002-defender-pattern-2k/`. The [tracked metrics](metrics.json) include
 all probe stages, checkpoint evaluations, and state swap results.
+
+## Live race on macOS
+
+Build the Mac package with `bash tools/unreal.sh package` from a checkout
+whose path contains no spaces so Metal can compile the shaders. If you
+package from a separate checkout, copy the entire `Binaries/Package`
+directory back to the checkout with the checkpoint and Python environment.
+
+With the bridged Unreal app already packaged under `Binaries/Package/Mac`,
+run from the project root with the PyTorch environment used for training:
+
+```sh
+bash tools/unreal.sh race .venv/bin/python -m racing.helpers.session --config experiments/003-defender-decision-weight/live-race.json
+```
+
+The session starts paused with automatic gears and the camera following you.
+This study's seed 825 DRQN is the only opponent and starts 7 m ahead of you.
+Press P to start, W to accelerate, A and D to steer, and S or Space to brake.
+M toggles automatic gears and C changes the camera. To restart the same
+matchup, press Escape and run the command again.
+
+To race against five DRQN opponents, use this preset:
+
+```sh
+bash tools/unreal.sh race .venv/bin/python -m racing.helpers.session --config experiments/003-defender-decision-weight/live-five-drqn.json
+```
+
+The five opponents load the seed 825 checkpoint and maintain their own
+recurrent state. You start sixth on a staggered two-column grid with 8 m
+between successive slots. The camera follows you, automatic gears are on,
+and the race starts paused.
