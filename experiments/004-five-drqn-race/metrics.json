@@ -1,0 +1,34 @@
+{
+  "intact": {
+    "confirmed_position_swaps": 0,
+    "closest_running_gap_m": 7.3,
+    "finish_order": [
+      "DRQN-1",
+      "DRQN-2",
+      "DRQN-3",
+      "DRQN-4",
+      "DRQN-5"
+    ],
+    "clean_laps": 15,
+    "contacts": 0,
+    "pass_starts": 33,
+    "abort_room": 33,
+    "pass_or_wait_decisions": 211,
+    "pass_or_wait_changed_without_memory": 44
+  },
+  "memory_reset": {
+    "confirmed_position_swaps": 0,
+    "closest_running_gap_m": 5.84,
+    "finish_order": [
+      "DRQN-1",
+      "DRQN-2",
+      "DRQN-3",
+      "DRQN-4",
+      "DRQN-5"
+    ],
+    "clean_laps": 15,
+    "contacts": 0,
+    "pass_starts": 7,
+    "abort_room": 7
+  }
+}
