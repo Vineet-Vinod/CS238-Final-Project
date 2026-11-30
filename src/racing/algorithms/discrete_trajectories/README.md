@@ -29,20 +29,25 @@ and human races:
 DriverConfig(
     name="discrete",
     algorithm="racing.algorithms.discrete_trajectories:make_driver",
-    parameters={"trajectories": 100, "pace": 0.9},
+    parameters={"trajectories": 100, "normal_speed_kmh": 280, "boost_speed_kmh": 310},
 )
 ```
 
-The default is the overtaking proof: 100 trajectories, two cars and a 300-second
-limit for one lap. Larger grids are experimental and still produce contacts.
+The default is the 280/310 km/h experiment: 100 trajectories, two cars, equal
+base pace of 1.0 and a 300-second limit for one lap. Broad leader slowing is
+disabled. This smaller penalty has not reproduced the earlier overtaking proof.
 
 The CLI accepts `--trajectories 4..256`, `--racers 2..16`, `--seconds 1..600`,
 `--seed`, `--output`, `--fixed`, `--synchronized`, `--leader-scale 0.4..1`,
-`--free-rollout` and `--live`. Outputs must be in
+`--normal-speed-kmh 100..400`, `--boost-speed-kmh 100..400`,
+`--boost-distance 10..160`, `--free-rollout` and `--live`. Boost speed must be
+at least the normal speed. Outputs must be in
 an empty directory under `Build`. The timestamped default avoids overwriting
 previous experiments. `--fixed` disables planned switches but retains the same
-bank, initial-line selection, adaptive pace and following controller.
-`--leader-scale 1` disables adaptive slowing. `--free-rollout` removes traffic
+bank, initial-line selection, speed caps and following controller.
+`--boost-speed-kmh 280` gives the equal-280 control; `--normal-speed-kmh 310`
+gives the equal-310 control. `--leader-scale 1` is the default and disables the
+previous broad adaptive slowing. `--free-rollout` removes traffic
 braking from the ego forecast while keeping execution braking enabled. These
 controls are independent. `--synchronized` stresses
 all agents' decisions in the same frame. Normal decisions run at 5 Hz with
@@ -50,7 +55,7 @@ staggered phases; steering and longitudinal control run at 120 Hz.
 
 The sweep compares 25, 50, 100 and 200 trajectories on 12-car grids, a fixed-line
 baseline, a second seed and a synchronized 16-car stress case. It retains the
-original grid sizes for latency comparisons; it is not the overtaking proof.
+original grid sizes for latency comparisons.
 Set `DISCRETE_SWEEP_OUTPUT`
 to choose its parent directory and `DISCRETE_SWEEP_SECONDS` to change the lap-run
 time limit. Stress cases intentionally stop after 20 simulated seconds, so their
@@ -119,7 +124,19 @@ value-iteration terminal table, not an exact belief-space POMDP solution, learne
 RL weights, or a converged multi-agent equilibrium. The convergence criterion
 applies only to the offline graph. The risk rollout has a fixed horizon.
 
-Adaptive pacing deliberately creates passing opportunities. A car with no observed
+The current speed-cap experiment gives all cars the same base pace. Normally the
+target is `min(profile_speed, 280 km/h)`. A fresh belief that an opponent is ahead
+within 80 m grants a 310 km/h allowance, still bounded by the trajectory profile
+and following controller. Eligibility remains for 12 seconds after the most recent
+qualifying estimate, so it can carry onto a straight. It ends earlier when a fresh
+estimate confirms that the pass is clear by 12 m. The cap rises at up to 10 m/s per
+second and falls at up to 2 m/s per second. These are target-speed ceilings;
+native acceleration, drag and braking determine actual speed. Targets below
+280 km/h are unchanged. The capped target is used in both execution and ego
+rollouts. No energy store, drag reduction or engine-power increase is simulated.
+
+The previous adaptive-pacing experiment deliberately created passing opportunities.
+It is disabled by default; `leader_scale` below 1 enables it. A car with no observed
 opponent in the next 90 m yields to the nearest challenger 18 to 80 m behind,
 provided its speed is above 12 m/s. Only belief estimates less than one second old
 can trigger this. Its target pace falls to 55% of its configured base pace, with
@@ -151,13 +168,13 @@ Gray cars in the HTML replay have finished or retired; red outlines are only
 approximate visual footprint checks.
 
 The original full 12-car runs completed valid laps without native contact but
-produced no overtakes. Adaptive slowing now produces actual clean passes in the
-two-car proof. It does not establish reliable pack racing or equal-pace racecraft.
-The larger grid still has collisions, and the slower leader is an intentional
-source of speed advantage.
+produced no overtakes. The subsequent broad adaptive slowing produced clean
+passes in a two-car proof. The current 280/310 caps trade that large slowdown for
+a much smaller performance penalty, but have not produced two-car passes.
 
-See `results.json` for the original measurements and `overtaking-results.json`
-for the adaptive proof and its controls. The standalone report
+See `results.json` for the original measurements, `overtaking-results.json`
+for the historical broad-slowdown proof, and `speed-cap-results.json` for the
+current experiment and matched controls. The standalone report
 is generated with `make discrete-report` and opens directly in a browser.
 
 ### Original laptop results
@@ -188,12 +205,12 @@ The live bridge matched the existing package, but the graphical smoke run was
 stopped by the currently available memory cap before completing. It remains
 unverified. No memory limit was relaxed and no simulator assets were changed.
 
-### Adaptive overtaking proof
+### Historical adaptive overtaking proof
 
 The proof uses the unchanged simulator with contact retirement and invalid-lap
 retirement enabled. See `overtaking-results.json` for measured outcomes, including
-failed controls and the six-car test. The regression suite includes a complete
-two-car race that must finish valid laps, make a pass and have no contacts.
+failed controls and the six-car test. These runs used commit `89bc756`, before
+the 280/310 caps and equal base pace replaced the defaults.
 
 | Configuration | Seed | Passes / corner passes | Finished | Contacts | p99 / max frame, ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -218,3 +235,46 @@ original algorithm, so their individual effects are not isolated. The no-yield
 control collides, and the six-car case retires four cars. Three clean two-car seeds
 are a first proof, not a safety guarantee. The next problem is safe merging in
 traffic, before raising the default car count.
+
+### Current 280/310 km/h experiment
+
+Every car now has base pace 1.0; there is no broad leader slowdown. These paired
+runs keep trajectories, starting grid, observations and planning settings fixed.
+The equal-310 control changes only the normal cap to 310, and the equal-280
+control changes only the boost cap to 280.
+
+| Configuration | Seed | Passes | Finished | Contacts | Leader lap, s | Chaser maximum, km/h |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 280/310 | 7 | 0 | 2 | 0 | 122.870 | 285.43 |
+| 280/310 | 19 | 0 | 2 | 0 | 122.898 | 285.40 |
+| 280/310 | 41 | 0 | 2 | 0 | 122.897 | 285.43 |
+| Equal 280 | 7 | 0 | 2 | 0 | 122.870 | 278.90 |
+| Equal 310 | 7 | 0 | 2 | 0 | 122.766 | 288.99 |
+| Equal 310 | 19 | 0 | 2 | 0 | 122.703 | 306.33 |
+| Equal 310 | 41 | 0 | 2 | 0 | 122.756 | 306.68 |
+| 280/310, 6 cars | 7 | 0 | 6 | 0 | 122.870 | 306.91 |
+
+All recorded laps were valid. Across the three paired seeds, the normal cap costs
+the leader 0.103 to 0.195 seconds per lap, about 0.08% to 0.16%. The default race
+finishes in 125.675 seconds. This comparison isolates the cap change; comparisons
+against the historical 55% slowdown also change base pace and are not an estimate
+of the cap's individual effect.
+
+Simple proximity eligibility ended before the fastest sections. Holding it for
+12 seconds raised two-car chasing speeds from roughly 279 to 285 km/h, but did
+not produce a pass. The six-car run reached about 307 km/h at the back of the
+field and still had no passes. The target allowance is therefore implemented,
+but line choice, traffic braking and the short planning horizon still need study.
+The experiment does not establish which of those is preventing overtakes.
+
+The shared model remains 9.2 MB and peak process RSS stays around 108 MiB. The
+six-car run measured 7.51 ms p99 and 9.54 ms maximum per headless native frame.
+Rendering and file writes remain excluded. The current regression race checks
+valid completed laps and no contacts; it does not assert an overtake that these
+speed caps have not produced.
+
+```sh
+make discrete-benchmark ARGS='--normal-speed-kmh 280 --boost-speed-kmh 310'
+make discrete-benchmark ARGS='--boost-speed-kmh 280'
+make discrete-benchmark ARGS='--normal-speed-kmh 310'
+```

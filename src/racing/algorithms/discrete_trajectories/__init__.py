@@ -2,9 +2,10 @@ import math
 import random
 import time
 from pathlib import Path
+from typing import Self
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from racing.algorithms.discrete_trajectories.bank import (
     DISCOUNT_SECONDS,
@@ -31,13 +32,22 @@ class Options(BaseModel):
     trajectories: int = Field(default=100, ge=4, le=256)
     tolerance: float = Field(default=0.01, gt=0, le=0.1)
     maximum_iterations: int = Field(default=1200, ge=1, le=5000)
-    pace: float = Field(default=0.90, ge=0.5, le=1.0)
+    pace: float = Field(default=1.0, ge=0.5, le=1.0)
     dropout: float = Field(default=0.12, ge=0, le=1)
     observation_range: float = Field(default=160, ge=10, le=500)
     planning: bool = True
     synchronized: bool = False
-    leader_scale: float = Field(default=0.55, ge=0.4, le=1)
+    leader_scale: float = Field(default=1.0, ge=0.4, le=1)
     traffic_rollout: bool = True
+    normal_speed_kmh: float = Field(default=280, ge=100, le=400)
+    boost_speed_kmh: float = Field(default=310, ge=100, le=400)
+    boost_distance: float = Field(default=80, ge=10, le=160)
+
+    @model_validator(mode="after")
+    def validate_speed_caps(self) -> Self:
+        if self.boost_speed_kmh < self.normal_speed_kmh:
+            raise ValueError("Boost speed must be at least the normal speed")
+        return self
 
 
 def blend(fraction: float) -> float:
@@ -81,6 +91,9 @@ class DiscreteDriver(RacingLineDriver):
         self.yield_to: str | None = None
         self.yield_started = 0.0
         self.yield_cooldown = 0.0
+        self.boost_to: str | None = None
+        self.boost_until = 0.0
+        self.speed_cap = options.normal_speed_kmh / 3.6
         self.braking = self.tuning["brakeDeceleration"] / 17 * self.tuning["brakeLowSpeedScale"] * 0.6
         self.lateral = LATERAL_ACCELERATION
 
@@ -101,7 +114,7 @@ class DiscreteDriver(RacingLineDriver):
     def sample(self, station: float) -> tuple[float, float, float]:
         x, y, speed = self.bank.sample(self.source, station)
         if self.source == self.target:
-            return x, y, speed * self.pace
+            return x, y, min(speed * self.pace, self.speed_cap)
         tx, ty, target_speed = self.bank.sample(self.target, station)
         t = self.fraction(station)
         x, y = x + (tx - x) * t, y + (ty - y) * t
@@ -119,7 +132,7 @@ class DiscreteDriver(RacingLineDriver):
         denominator = curvature - self.lateral * 0.72 * DOWNFORCE_GAIN / reference**2
         if denominator > 0.00001:
             speed = min(speed, math.sqrt(self.lateral * 0.72 / denominator))
-        return x, y, speed * self.pace
+        return x, y, min(speed * self.pace, self.speed_cap)
 
     def update_beliefs(self, observation: Observation) -> None:
         dt = observation.time - self.last_update
@@ -222,6 +235,29 @@ class DiscreteDriver(RacingLineDriver):
             limit = np.minimum(limit, np.where(active, target, 200))
         return limit
 
+    def update_speed_cap(self, observation: Observation, dt: float) -> None:
+        gaps = {
+            name: signed_distance(belief.station, observation.ego.station, observation.ego.lap_length)
+            for name, belief in self.beliefs.items()
+            if belief.age <= 1
+        }
+        if self.boost_to is not None:
+            gap = gaps.get(self.boost_to)
+            if (gap is not None and gap < -12) or observation.time > self.boost_until:
+                self.boost_to = None
+            elif gap is not None and 0 < gap < self.options.boost_distance:
+                self.boost_until = observation.time + 12
+        if self.boost_to is None and self.options.boost_speed_kmh > self.options.normal_speed_kmh:
+            ahead = [(gap, name) for name, gap in gaps.items() if 0 < gap < self.options.boost_distance]
+            if ahead:
+                self.boost_to = min(ahead)[1]
+                self.boost_until = observation.time + 12
+                self.stats.boosts += 1
+        desired = self.options.boost_speed_kmh if self.boost_to is not None else self.options.normal_speed_kmh
+        self.speed_cap += clamp(desired / 3.6 - self.speed_cap, -2 * dt, 10 * dt)
+        if self.boost_to is not None:
+            self.stats.boost_seconds += dt
+
     def forecast(
         self, observation: Observation, targets: IntArray, length: float
     ) -> tuple[FloatArray, FloatArray]:
@@ -231,7 +267,9 @@ class DiscreteDriver(RacingLineDriver):
         current = np.full(len(targets), car.station, dtype=np.float64)
         speeds = np.full(len(targets), car.speed, dtype=np.float64)
         for step in range(12):
-            target_speed = lookup(self.bank.speeds, targets, current, car.lap_length) * self.pace
+            target_speed = np.minimum(
+                lookup(self.bank.speeds, targets, current, car.lap_length) * self.pace, self.speed_cap
+            )
             weight = np.clip((current - car.station) / length, 0, 1)
             weight = weight**3 * (10 + weight * (-15 + 6 * weight))
             origin = lookup(
@@ -262,6 +300,7 @@ class DiscreteDriver(RacingLineDriver):
         dt = observation.time - self.last_update
         self.update_beliefs(observation)
         self.update_pace(observation, dt)
+        self.update_speed_cap(observation, dt)
         if self.options.planning and self.source == self.target:
             bank = self.bank
             car = observation.ego
@@ -381,7 +420,7 @@ def race_config(
             algorithm="racing.algorithms.discrete_trajectories:make_driver",
             parameters={
                 "trajectories": trajectories,
-                "pace": 0.84 + 0.12 * index / max(1, cars - 1),
+                "pace": 1.0,
                 "planning": planning,
             },
         )

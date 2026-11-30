@@ -52,6 +52,8 @@ class DecisionStats:
     switches: int = 0
     yields: int = 0
     yield_seconds: float = 0.0
+    boosts: int = 0
+    boost_seconds: float = 0.0
     maximum_seconds: float = 0.0
     total_seconds: float = 0.0
     maximum_cpu_seconds: float = 0.0

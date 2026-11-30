@@ -28,6 +28,8 @@ def build_report(directory: Path, template: Path) -> Path:
                     ),
                     float(row.get("pace", "1")),
                     float(bool(row.get("yield_to", ""))),
+                    float(row.get("speed_cap_kmh", "0")),
+                    float(bool(row.get("boost_to", ""))),
                 ]
             )
     lines: dict[str, list[list[float]]] = {}

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, blend
 from racing.algorithms.discrete_trajectories.bank import DISCOUNT_SECONDS, STRIDE, build_bank, solve
@@ -150,11 +151,58 @@ def test_rollout_accounts_for_braking_behind_slower_traffic(
     assert np.all(np.diff(constrained[0]) > 0)
 
 
-def test_native_race_overtakes_and_finishes_valid_laps_without_contact(tmp_path: Path) -> None:
+@pytest.mark.parametrize("lost_observation", [False, True])
+def test_speed_caps_preserve_corner_targets_and_boost_only_for_a_challenger(
+    bank: TrajectoryBank, observation: Observation, lost_observation: bool
+) -> None:
+    driver = DiscreteDriver(bank, Options(), seed=7)
+    line, straight_sample = np.unravel_index(np.argmax(bank.speeds), bank.speeds.shape)
+    driver.source = int(line)
+    driver.target = driver.source
+    spacing = bank.policy.lap_length / bank.speeds.shape[1]
+    straight = int(straight_sample) * spacing
+    corner_sample = int(np.argmin(bank.speeds[driver.source]))
+    corner = corner_sample * spacing
+    assert driver.sample(straight)[2] * 3.6 == pytest.approx(280)
+    corner_speed = driver.sample(corner)[2]
+    assert corner_speed == pytest.approx(bank.speeds[driver.source, corner_sample])
+    observation = replace(observation, time=10, ego=replace(observation.ego, station=1000, speed=60))
+    driver.beliefs["other"] = Belief(np.full(100, 0.01), 960, 60, 0)
+    driver.update_speed_cap(observation, 0.2)
+    assert driver.boost_to is None
+    driver.beliefs["other"].station = 1040
+    for _ in range(5):
+        driver.update_speed_cap(observation, 0.2)
+    assert driver.boost_to == "other"
+    assert driver.sample(straight)[2] * 3.6 == pytest.approx(310)
+    assert driver.sample(corner)[2] == pytest.approx(corner_speed)
+    assert driver.pace == 1
+    if lost_observation:
+        driver.beliefs["other"].age = 2
+        driver.update_speed_cap(replace(observation, time=11), 0.2)
+        assert driver.boost_to == "other"
+        observation = replace(observation, time=23)
+    else:
+        driver.beliefs["other"].station = 987
+    driver.update_speed_cap(observation, 0.2)
+    assert driver.boost_to is None
+    assert driver.speed_cap * 3.6 == pytest.approx(310 - 0.4 * 3.6)
+
+
+def test_speed_cap_validation_and_equal_cap_control(bank: TrajectoryBank, observation: Observation) -> None:
+    with pytest.raises(ValidationError, match="Boost speed"):
+        Options(normal_speed_kmh=310, boost_speed_kmh=280)
+    driver = DiscreteDriver(bank, Options(boost_speed_kmh=280), seed=7)
+    driver.beliefs["other"] = Belief(np.full(100, 0.01), observation.ego.station + 40, 30, 0)
+    driver.update_speed_cap(observation, 0.2)
+    assert driver.boost_to is None
+    assert driver.speed_cap * 3.6 == pytest.approx(280)
+
+
+def test_speed_capped_race_finishes_valid_laps_without_contact(tmp_path: Path) -> None:
     summary = run(RunOptions(racers=2, seconds=300, output=tmp_path))
     assert summary["finished"] == 2
     assert summary["all_laps_valid"] is True
-    passes = summary["clean_passes"]
-    assert isinstance(passes, int) and passes >= 1
+    assert summary["yield_events"] == 0
     assert summary["overlap_episodes"] == 0
     assert summary["failures"] == {}

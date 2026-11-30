@@ -180,19 +180,18 @@
       Native car contacts retire both cars.
     </p>
     <p>
-      In the adaptive experiment, a local leader gradually reduces its pace to
-      55% of its base target when a challenger is 18 to 80 m behind. It restores
-      pace once the challenger clears it by 12 m, or after 18 seconds. A cooldown
-      prevents immediate repeated yielding. Ego rollouts include traffic braking;
-      opponent predictions still assume constant longitudinal speed.
-      This tests deliberately created speed differences, not equal-pace racecraft.
+      The current experiment uses equal base pace with a 280 km/h normal target cap
+      and a 310 km/h allowance for a challenger within 80 m. Eligibility lasts up to
+      12 seconds after the latest qualifying estimate, or until the challenger clears
+      the pass by 12 m. The cap changes gradually. Trajectory speed profiles and
+      traffic braking still apply, so an allowance does not guarantee that speed.
+      Ego rollouts use the same cap; opponent forecasts assume constant speed.
     </p>
     <p>
-      The two-car proof produced 3, 3 and 5 clean passes across seeds 7, 19 and 41,
-      with valid completed laps and no contacts. The six-car test still had two
-      contacts and only two finishers. A free-space ego forecast also produced
-      passes, so these runs do not isolate a passing benefit from traffic-aware
-      forecasting. See the controls below.
+      The historical 55% leader-pacing proof produced clean two-car passes with a
+      large slowdown. The current smaller speed-cap penalty has not produced
+      two-car overtakes. Compare matched equal-280 and equal-310 controls below.
+      The replay shows actual speeds, the target cap and eligibility separately.
     </p>
     <p>
       The recorded overlap count matters. A position swap with contact is not a
@@ -363,7 +362,7 @@
         ctx.restore();
       });
       document.getElementById("time").textContent =
-        `${data.times[index].toFixed(1)} s · car-${ego[0] + 1} · ${(ego[4] * 3.6).toFixed(0)} km/h · line ${ego[5]} → ${ego[6]} · pace ${ego[8].toFixed(2)}${ego[9] ? " · yielding" : ""}`;
+        `${data.times[index].toFixed(1)} s · car-${ego[0] + 1} · ${(ego[4] * 3.6).toFixed(0)} km/h · line ${ego[5]} → ${ego[6]} · pace ${ego[8].toFixed(2)}${ego[9] ? " · yielding" : ""}${ego[10] ? ` · cap ${ego[10].toFixed(0)} km/h${ego[11] ? " · boost eligible" : ""}` : ""}`;
       requestAnimationFrame(render);
     }
     const results = [...document.querySelectorAll("details")].map((d) => ({

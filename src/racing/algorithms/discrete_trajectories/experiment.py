@@ -11,7 +11,7 @@ from typing import Self
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from racing.algorithms.discrete_trajectories import DiscreteDriver, race_config
+from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, race_config
 from racing.algorithms.discrete_trajectories.bank import build_bank
 from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import PassEvent
 from racing.helpers.config import ROOT
@@ -31,12 +31,16 @@ class RunOptions(BaseModel):
     live: bool = False
     fixed: bool = False
     synchronized: bool = False
-    leader_scale: float = Field(default=0.55, ge=0.4, le=1)
+    leader_scale: float = Field(default=1.0, ge=0.4, le=1)
     free_rollout: bool = False
+    normal_speed_kmh: float = Field(default=280, ge=100, le=400)
+    boost_speed_kmh: float = Field(default=310, ge=100, le=400)
+    boost_distance: float = Field(default=80, ge=10, le=160)
 
     @model_validator(mode="after")
     def validate_output(self) -> Self:
         self.output.resolve().relative_to(ROOT / "Build")
+        Options(normal_speed_kmh=self.normal_speed_kmh, boost_speed_kmh=self.boost_speed_kmh)
         return self
 
 
@@ -51,6 +55,9 @@ class Arguments(argparse.Namespace):
     synchronized: bool
     leader_scale: float
     free_rollout: bool
+    normal_speed_kmh: float
+    boost_speed_kmh: float
+    boost_distance: float
 
 
 def run(options: RunOptions) -> dict[str, object]:
@@ -69,6 +76,9 @@ def run(options: RunOptions) -> dict[str, object]:
                     "synchronized": options.synchronized,
                     "leader_scale": options.leader_scale,
                     "traffic_rollout": not options.free_rollout,
+                    "normal_speed_kmh": options.normal_speed_kmh,
+                    "boost_speed_kmh": options.boost_speed_kmh,
+                    "boost_distance": options.boost_distance,
                 }
             }
         )
@@ -125,12 +135,15 @@ def run(options: RunOptions) -> dict[str, object]:
                 "active",
                 "pace",
                 "yield_to",
+                "speed_cap_kmh",
+                "boost_to",
             )
         )
         live = stack.enter_context(LiveSession(config)) if options.live else None
         frame = 0.0
         cpu_frame = 0.0
         cpu_frames: list[float] = []
+        maximum_speeds = {racer.name: 0.0 for racer in environment.racers}
         while not environment.done:
             if live and environment.steps % 4 == 0:
                 try:
@@ -150,6 +163,8 @@ def run(options: RunOptions) -> dict[str, object]:
                 frame = 0
                 cpu_frames.append(cpu_frame)
                 cpu_frame = 0
+            for racer in environment.racers:
+                maximum_speeds[racer.name] = max(maximum_speeds[racer.name], racer.state.speed * 3.6)
             for first, a in enumerate(environment.racers):
                 for second in range(first + 1, len(environment.racers)):
                     b = environment.racers[second]
@@ -198,6 +213,8 @@ def run(options: RunOptions) -> dict[str, object]:
                             int(not racer.failure and not racer.finished),
                             driver.pace,
                             driver.yield_to or "",
+                            driver.speed_cap * 3.6,
+                            driver.boost_to or "",
                         )
                     )
         result = environment.result()
@@ -243,6 +260,21 @@ def run(options: RunOptions) -> dict[str, object]:
             "synchronized": options.synchronized,
             "leader_scale": options.leader_scale,
             "traffic_rollout": not options.free_rollout,
+            "normal_speed_kmh": options.normal_speed_kmh,
+            "boost_speed_kmh": options.boost_speed_kmh,
+            "boost_distance_m": options.boost_distance,
+            "maximum_speeds_kmh": maximum_speeds,
+            "lap_times_s": {racer.name: [lap.seconds for lap in racer.laps] for racer in result.racers},
+            "boost_events": sum(
+                racer.driver.stats.boosts
+                for racer in environment.racers
+                if isinstance(racer.driver, DiscreteDriver)
+            ),
+            "boost_car_seconds": sum(
+                racer.driver.stats.boost_seconds
+                for racer in environment.racers
+                if isinstance(racer.driver, DiscreteDriver)
+            ),
             "yield_events": sum(
                 racer.driver.stats.yields
                 for racer in environment.racers
@@ -311,8 +343,11 @@ def main() -> int:
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--fixed", action="store_true")
     parser.add_argument("--synchronized", action="store_true")
-    parser.add_argument("--leader-scale", type=float, default=0.55)
+    parser.add_argument("--leader-scale", type=float, default=1.0)
     parser.add_argument("--free-rollout", action="store_true")
+    parser.add_argument("--normal-speed-kmh", type=float, default=280)
+    parser.add_argument("--boost-speed-kmh", type=float, default=310)
+    parser.add_argument("--boost-distance", type=float, default=80)
     args = parser.parse_args(namespace=Arguments())
     try:
         run(RunOptions.model_validate(vars(args)))
