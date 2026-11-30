@@ -23,6 +23,7 @@ class TrajectoryBank:
     residual: float
     minimum_separation: float
     profile_laps: FloatArray
+    validated_laps: FloatArray
 
     def sample(self, line: int, station: float) -> tuple[float, float, float]:
         coordinate = station % self.policy.lap_length / self.policy.lap_length * self.offsets.shape[1]
@@ -54,6 +55,7 @@ class DecisionStats:
     yield_seconds: float = 0.0
     boosts: int = 0
     boost_seconds: float = 0.0
+    recovery_seconds: float = 0.0
     maximum_seconds: float = 0.0
     total_seconds: float = 0.0
     maximum_cpu_seconds: float = 0.0

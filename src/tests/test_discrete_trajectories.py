@@ -11,9 +11,11 @@ from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, ble
 from racing.algorithms.discrete_trajectories.bank import DISCOUNT_SECONDS, STRIDE, build_bank, solve
 from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import Belief, TrajectoryBank
 from racing.algorithms.discrete_trajectories.experiment import RunOptions, run
-from racing.helpers.config import ROOT, DriverConfig, RaceConfig
+from racing.helpers.config import ROOT, DriverConfig, RaceConfig, RaceResult
 from racing.helpers.environment import RaceEnvironment
+from racing.helpers.policy import load
 from racing.helpers.racing_dataclasses import Observation
+from racing.helpers.simulator import Simulator
 
 
 @pytest.fixture(scope="module")
@@ -40,8 +42,19 @@ def test_bank_has_100_distinct_fast_bounded_paths(bank: TrajectoryBank) -> None:
     assert np.all(bank.offsets >= -np.array([node.right for node in bank.policy.nodes]))
     assert np.max(bank.profile_laps) <= np.min(bank.profile_laps) * 1.30
     assert bank.residual <= 0.01
+    assert np.all(bank.validated_laps <= bank.validated_laps[0] * 1.10)
     with pytest.raises(ValueError):
         bank.values[0, 0] = 0
+
+
+def test_saved_qualifying_profile_is_preserved(bank: TrajectoryBank) -> None:
+    with Simulator(ROOT / "Content/Data") as simulator:
+        load(ROOT / "Content/Data/silverstone.ffline", simulator)
+        plan = np.array(simulator.plan(), dtype=np.float64)
+    assert np.array_equal(bank.positions[0], plan[:, :2])
+    assert np.array_equal(bank.speeds[0], plan[:, 2])
+    assert bank.profile_laps[0] == pytest.approx(79.16, abs=0.05)
+    assert bank.validated_laps[0] == pytest.approx(81.503, abs=0.05)
 
 
 def test_value_iteration_matches_constant_speed_solution_and_refuses_early_exit() -> None:
@@ -155,7 +168,7 @@ def test_rollout_accounts_for_braking_behind_slower_traffic(
 def test_speed_caps_preserve_corner_targets_and_boost_only_for_a_challenger(
     bank: TrajectoryBank, observation: Observation, lost_observation: bool
 ) -> None:
-    driver = DiscreteDriver(bank, Options(), seed=7)
+    driver = DiscreteDriver(bank, Options(normal_speed_kmh=280, boost_speed_kmh=310), seed=7)
     line, straight_sample = np.unravel_index(np.argmax(bank.speeds), bank.speeds.shape)
     driver.source = int(line)
     driver.target = driver.source
@@ -192,17 +205,41 @@ def test_speed_caps_preserve_corner_targets_and_boost_only_for_a_challenger(
 def test_speed_cap_validation_and_equal_cap_control(bank: TrajectoryBank, observation: Observation) -> None:
     with pytest.raises(ValidationError, match="Boost speed"):
         Options(normal_speed_kmh=310, boost_speed_kmh=280)
-    driver = DiscreteDriver(bank, Options(boost_speed_kmh=280), seed=7)
+    driver = DiscreteDriver(bank, Options(normal_speed_kmh=280, boost_speed_kmh=280), seed=7)
     driver.beliefs["other"] = Belief(np.full(100, 0.01), observation.ego.station + 40, 30, 0)
     driver.update_speed_cap(observation, 0.2)
     assert driver.boost_to is None
     assert driver.speed_cap * 3.6 == pytest.approx(280)
 
 
-def test_speed_capped_race_finishes_valid_laps_without_contact(tmp_path: Path) -> None:
-    summary = run(RunOptions(racers=2, seconds=300, output=tmp_path))
+def test_saved_line_retains_qualifying_pace_in_discrete_driver(tmp_path: Path) -> None:
+    run(RunOptions(racers=1, fixed=True, output=tmp_path))
+    result = RaceResult.model_validate_json((tmp_path / "results.json").read_text())
+    assert result.racers[0].finished
+    assert all(lap.valid for lap in result.racers[0].laps)
+    assert len(result.racers[0].laps) == 3
+    assert all(lap.seconds < 82 for lap in result.racers[0].laps[1:])
+
+
+def test_tracking_recovery_preserves_clean_pace_and_limits_excess_deviation(
+    bank: TrajectoryBank, observation: Observation
+) -> None:
+    driver = DiscreteDriver(bank, Options(), seed=7)
+    station = 1000.0
+    x, y = driver.path(station)
+    car = replace(observation.ego, station=station, x=x, y=y, speed=80)
+    assert driver.following_speed(replace(observation, ego=car)) == 200
+    sample = int(station / car.lap_length * len(driver.reference_errors))
+    displaced = replace(car, x=x + float(driver.reference_errors[sample]) + 1)
+    assert driver.following_speed(replace(observation, ego=displaced)) < car.speed
+
+
+def test_fast_race_finishes_valid_laps_without_contact(tmp_path: Path) -> None:
+    summary = run(RunOptions(racers=2, start_line=0, seconds=300, output=tmp_path))
     assert summary["finished"] == 2
     assert summary["all_laps_valid"] is True
     assert summary["yield_events"] == 0
     assert summary["overlap_episodes"] == 0
     assert summary["failures"] == {}
+    result = RaceResult.model_validate_json((tmp_path / "results.json").read_text())
+    assert all(lap.seconds < 83 for racer in result.racers for lap in racer.laps[1:])

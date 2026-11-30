@@ -20,6 +20,7 @@ from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses i
     IntArray,
     TrajectoryBank,
 )
+from racing.algorithms.discrete_trajectories.recovery import tracking_envelope
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
 from racing.helpers.drivers import clamp
 from racing.helpers.line import RacingLineDriver
@@ -33,20 +34,24 @@ class Options(BaseModel):
     tolerance: float = Field(default=0.01, gt=0, le=0.1)
     maximum_iterations: int = Field(default=1200, ge=1, le=5000)
     pace: float = Field(default=1.0, ge=0.5, le=1.0)
-    dropout: float = Field(default=0.12, ge=0, le=1)
+    dropout: float = Field(default=0, ge=0, le=1)
+    measurement_noise: float = Field(default=0, ge=0, le=1)
     observation_range: float = Field(default=160, ge=10, le=500)
     planning: bool = True
     synchronized: bool = False
     leader_scale: float = Field(default=1.0, ge=0.4, le=1)
     traffic_rollout: bool = True
-    normal_speed_kmh: float = Field(default=280, ge=100, le=400)
-    boost_speed_kmh: float = Field(default=310, ge=100, le=400)
+    normal_speed_kmh: float = Field(default=400, ge=100, le=400)
+    boost_speed_kmh: float = Field(default=400, ge=100, le=400)
     boost_distance: float = Field(default=80, ge=10, le=160)
+    initial_line: int = Field(default=0, ge=0, le=255)
 
     @model_validator(mode="after")
     def validate_speed_caps(self) -> Self:
         if self.boost_speed_kmh < self.normal_speed_kmh:
             raise ValueError("Boost speed must be at least the normal speed")
+        if self.initial_line >= self.trajectories:
+            raise ValueError("Initial line must be in the trajectory bank")
         return self
 
 
@@ -68,13 +73,16 @@ def lookup(values: FloatArray, lines: IntArray, stations: FloatArray, lap: float
 
 
 class DiscreteDriver(RacingLineDriver):
-    def __init__(self, bank: TrajectoryBank, options: Options, seed: int) -> None:
+    def __init__(
+        self, bank: TrajectoryBank, options: Options, seed: int, data: Path = ROOT / "Content/Data"
+    ) -> None:
         plan = [
             (float(x), float(y), float(speed))
             for (x, y), speed in zip(bank.positions[0], bank.speeds[0], strict=True)
         ]
         super().__init__(bank.policy, plan, bank.tuning, options.pace)
         self.bank = bank
+        self.reference_errors = tracking_envelope(options.line.resolve(), data.resolve())
         self.options = options
         self.generator = random.Random(seed)
         self.beliefs: dict[str, Belief] = {}
@@ -94,7 +102,8 @@ class DiscreteDriver(RacingLineDriver):
         self.boost_to: str | None = None
         self.boost_until = 0.0
         self.speed_cap = options.normal_speed_kmh / 3.6
-        self.braking = self.tuning["brakeDeceleration"] / 17 * self.tuning["brakeLowSpeedScale"] * 0.6
+        self.traffic_limit = 200.0
+        self.braking = self.tuning["brakeDeceleration"] / 17 * self.policy.controller.braking_safety
         self.lateral = LATERAL_ACCELERATION
 
     def fraction(self, station: float) -> float:
@@ -114,7 +123,7 @@ class DiscreteDriver(RacingLineDriver):
     def sample(self, station: float) -> tuple[float, float, float]:
         x, y, speed = self.bank.sample(self.source, station)
         if self.source == self.target:
-            return x, y, min(speed * self.pace, self.speed_cap)
+            return x, y, min(speed * self.pace, self.speed_cap, self.traffic_limit)
         tx, ty, target_speed = self.bank.sample(self.target, station)
         t = self.fraction(station)
         x, y = x + (tx - x) * t, y + (ty - y) * t
@@ -128,11 +137,13 @@ class DiscreteDriver(RacingLineDriver):
             * abs(ax * by - ay * bx)
             / max(0.001, math.hypot(ax, ay) * math.hypot(bx, by) * math.hypot(ax + bx, ay + by))
         )
+        sample = int(station % self.policy.lap_length / self.policy.lap_length * self.bank.curvature.shape[1])
         reference = self.tuning["maxForwardSpeed"] / 17
-        denominator = curvature - self.lateral * 0.72 * DOWNFORCE_GAIN / reference**2
+        grip = self.lateral * self.policy.controller.lateral_safety
+        denominator = curvature - grip * DOWNFORCE_GAIN / reference**2
         if denominator > 0.00001:
-            speed = min(speed, math.sqrt(self.lateral * 0.72 / denominator))
-        return x, y, min(speed * self.pace, self.speed_cap)
+            speed = min(speed, math.sqrt(grip / denominator) * self.policy.nodes[sample].speed_scale)
+        return x, y, min(speed * self.pace, self.speed_cap, self.traffic_limit)
 
     def update_beliefs(self, observation: Observation) -> None:
         dt = observation.time - self.last_update
@@ -153,9 +164,9 @@ class DiscreteDriver(RacingLineDriver):
                 or self.generator.random() < self.options.dropout
             ):
                 continue
-            station = state.station + self.generator.uniform(-0.8, 0.8)
-            speed = max(0.0, state.speed + self.generator.uniform(-0.5, 0.5))
-            lane = state.lane + self.generator.uniform(-0.3, 0.3)
+            station = state.station + self.generator.uniform(-0.8, 0.8) * self.options.measurement_noise
+            speed = max(0.0, state.speed + self.generator.uniform(-0.5, 0.5) * self.options.measurement_noise)
+            lane = state.lane + self.generator.uniform(-0.3, 0.3) * self.options.measurement_noise
             if opponent.name not in self.beliefs:
                 self.beliefs[opponent.name] = Belief(np.full(count, 1 / count), station, speed, lane)
             belief = self.beliefs[opponent.name]
@@ -267,11 +278,17 @@ class DiscreteDriver(RacingLineDriver):
         current = np.full(len(targets), car.station, dtype=np.float64)
         speeds = np.full(len(targets), car.speed, dtype=np.float64)
         for step in range(12):
+            source_speed = lookup(
+                self.bank.speeds, np.full(len(targets), self.source, dtype=np.int64), current, car.lap_length
+            )
             target_speed = np.minimum(
                 lookup(self.bank.speeds, targets, current, car.lap_length) * self.pace, self.speed_cap
             )
             weight = np.clip((current - car.station) / length, 0, 1)
             weight = weight**3 * (10 + weight * (-15 + 6 * weight))
+            target_speed = np.where(
+                weight < 1, np.minimum(target_speed, source_speed * self.pace), target_speed
+            )
             origin = lookup(
                 self.bank.offsets, np.full(len(targets), self.source, dtype=np.int64), current, car.lap_length
             )
@@ -281,7 +298,15 @@ class DiscreteDriver(RacingLineDriver):
                 target_speed = np.minimum(
                     target_speed, self.traffic_speed(current, lane, speeds, step * 0.25)
                 )
-            updated = speeds + np.clip(target_speed - speeds, -self.braking * 0.25, 6 * 0.25)
+            ratio = np.clip(
+                speeds * 17 / self.tuning["maxForwardSpeed"] / self.tuning["brakeFullEffectSpeed"], 0, 1
+            )
+            fade = ratio**2 * (3 - 2 * ratio)
+            brake_scale = (
+                self.tuning["brakeLowSpeedScale"]
+                + (1 - self.tuning["brakeLowSpeedScale"]) * fade ** self.tuning["brakeSpeedCurveExponent"]
+            )
+            updated = speeds + np.clip(target_speed - speeds, -self.braking * brake_scale * 0.25, 6 * 0.25)
             current += (speeds + updated) * 0.125
             speeds = updated
             stations[:, step] = current
@@ -319,6 +344,24 @@ class DiscreteDriver(RacingLineDriver):
             available = self.lateral * (1 + DOWNFORCE_GAIN * car.speed**2 / reference**2)
             used = car.speed**2 * bank.curvature[self.source, sample]
             feasible = used + 5.77 * lateral_change / duration**2 <= available * 0.92
+            section = car.station + np.arange(0, length + 80, car.lap_length / samples)
+            source_curve = lookup(
+                bank.curvature, np.array([[self.source]], dtype=np.int64), section[None, :], car.lap_length
+            )
+            target_curve = lookup(bank.curvature, targets[:, None], section[None, :], car.lap_length)
+            feasible &= np.max(np.maximum(source_curve, target_curve), axis=1) < 0.005
+            x, y = self.path(car.station)
+            before = self.path(car.station - 4)
+            after = self.path(car.station + 4)
+            heading = math.atan2(after[1] - before[1], after[0] - before[0])
+            aligned = abs(math.atan2(math.sin(heading - car.heading), math.cos(heading - car.heading))) < 0.08
+            feasible &= math.hypot(car.x - x, car.y - y) < 1 and aligned
+            traffic_ahead = any(
+                belief.age <= 2 and -8 < signed_distance(belief.station, car.station, car.lap_length) < 160
+                for belief in self.beliefs.values()
+            )
+            if not traffic_ahead:
+                feasible &= bank.validated_laps[targets] < bank.validated_laps[self.source]
             feasible |= targets == self.source
             stations, lanes = self.forecast(observation, targets, length)
             risks = np.zeros_like(stations)
@@ -371,13 +414,20 @@ class DiscreteDriver(RacingLineDriver):
             np.array([car.speed]),
             age=observation.time - self.last_update,
         )
-        return float(limit[0])
+        allowed_speed = float(limit[0])
+        x, y = self.path(car.station)
+        sample = int(car.station % car.lap_length / car.lap_length * len(self.reference_errors))
+        # Preserve the qualifying controller's normal corner cutting; recover only excess deviation.
+        excess = math.hypot(car.x - x, car.y - y) - self.reference_errors[sample] - 0.3
+        if excess > 0:
+            allowed_speed = min(allowed_speed, max(10, car.speed - 2 * excess))
+            self.stats.recovery_seconds += observation.dt
+        return allowed_speed
 
     def act(self, observation: Observation) -> Action:
         car = observation.ego
         if not self.started:
-            sample = int(car.station % car.lap_length * self.bank.offsets.shape[1] / car.lap_length)
-            self.source = int(np.argmin(np.abs(self.bank.offsets[:, sample] - car.lane)))
+            self.source = self.options.initial_line
             self.target = self.source
             self.progress = car.station
             self.last_station = car.station
@@ -389,14 +439,8 @@ class DiscreteDriver(RacingLineDriver):
         if observation.time + 0.000001 >= self.next_decision:
             self.decide(observation)
             self.next_decision = observation.time + 0.2
-        action = super().act(observation)
-        target_speed = self.following_speed(observation)
-        difference = target_speed - car.speed
-        return Action(
-            action.steer,
-            min(action.throttle, clamp(difference / 5)),
-            max(action.brake, clamp(-difference / 15)),
-        )
+        self.traffic_limit = self.following_speed(observation)
+        return super().act(observation)
 
 
 def make_driver(context: PolicyContext, parameters: dict[str, JsonValue]) -> DiscreteDriver:
@@ -408,7 +452,7 @@ def make_driver(context: PolicyContext, parameters: dict[str, JsonValue]) -> Dis
         options.tolerance,
         options.maximum_iterations,
     )
-    return DiscreteDriver(bank, options, context.seed)
+    return DiscreteDriver(bank, options, context.seed, context.data)
 
 
 def race_config(

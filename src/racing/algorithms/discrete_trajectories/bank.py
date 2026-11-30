@@ -1,4 +1,7 @@
+import copy
+import hashlib
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,7 +12,9 @@ from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses i
     IntArray,
     TrajectoryBank,
 )
-from racing.helpers.policy import load
+from racing.helpers.config import ROOT
+from racing.helpers.policy import load, serialize
+from racing.helpers.racing_dataclasses import Policy
 from racing.helpers.simulator import Simulator
 
 STRIDE = 16
@@ -59,6 +64,105 @@ def solve(
     raise RuntimeError(f"Value iteration did not converge: residual {residual:g} > {tolerance:g}")
 
 
+def native_trajectories(
+    policy: Policy, data: Path, count: int
+) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray, float]:
+    digest = hashlib.sha256(serialize(policy).encode() + str(count).encode())
+    dependencies = [
+        Path(__file__),
+        ROOT / "Binaries/libphysics.so",
+        *sorted(path for path in data.iterdir() if path.is_file()),
+    ]
+    for path in dependencies:
+        with path.open("rb") as stream:
+            digest.update(hashlib.file_digest(stream, "sha256").digest())
+    cache = ROOT / "Build/discrete-racing/banks" / f"{digest.hexdigest()}.npz"
+    if cache.exists():
+        with np.load(cache, allow_pickle=False) as arrays:
+            return (
+                np.asarray(arrays["offsets"], dtype=np.float64),
+                np.asarray(arrays["positions"], dtype=np.float64),
+                np.asarray(arrays["speeds"], dtype=np.float64),
+                np.asarray(arrays["validated_laps"], dtype=np.float64),
+                float(arrays["minimum"]),
+            )
+    base = np.array([node.offset for node in policy.nodes], dtype=np.float64)
+    left = np.array([node.left for node in policy.nodes], dtype=np.float64)
+    right = np.array([node.right for node in policy.nodes], dtype=np.float64)
+    samples = len(base)
+    angle = np.arange(samples) * 2 * math.pi / samples
+    candidate = copy.deepcopy(policy)
+    accepted = [base]
+    minimum = math.inf
+    with Simulator(data) as simulator:
+        reference = simulator.reference_evaluate(serialize(policy))
+        if not reference.valid:
+            raise ValueError("The saved reference policy must complete a valid stint")
+        plans = [np.array(simulator.plan(), dtype=np.float64)]
+        validated_laps = [reference.pushlap_seconds]
+        first = plans[0][:, :2] - np.roll(plans[0][:, :2], 1, axis=0)
+        second = np.roll(plans[0][:, :2], -1, axis=0) - plans[0][:, :2]
+        divisor = (
+            np.linalg.norm(first, axis=1)
+            * np.linalg.norm(second, axis=1)
+            * np.linalg.norm(first + second, axis=1)
+        )
+        curve = 2 * (first[:, 0] * second[:, 1] - first[:, 1] * second[:, 0]) / np.maximum(0.001, divisor)
+        curve = np.abs(np.mean(np.stack([np.roll(curve, shift) for shift in range(-8, 9)]), axis=0))
+        envelope = 0.05 + 0.95 / (1 + (curve / 0.002) ** 2)
+        envelope = np.mean(np.stack([np.roll(envelope, shift) for shift in range(-4, 5)]), axis=0)
+        for attempt in range(1, 12001):
+            bias = 2 * radical_inverse(attempt, 2) - 1
+            phase = 2 * math.pi * radical_inverse(attempt, 3)
+            phase2 = 2 * math.pi * radical_inverse(attempt, 5)
+            phase3 = 2 * math.pi * radical_inverse(attempt, 7)
+            preferred = (
+                0.35 * bias
+                + 0.25 * np.sin(2 * angle + phase)
+                + 0.2 * np.sin(5 * angle + phase2)
+                + 0.2 * np.sin(11 * angle + phase3)
+            )
+            offset = np.clip(base + 3 * envelope * preferred, -right, left)
+            separation = float(np.min(np.sqrt(np.mean((np.array(accepted) - offset) ** 2, axis=1))))
+            if separation < 0.30:
+                continue
+            for scale in (1.0, 0.98, 0.96, 0.94):
+                for node, original, value in zip(candidate.nodes, policy.nodes, offset, strict=True):
+                    node.offset = float(value)
+                    node.speed_scale = original.speed_scale * scale
+                result = simulator.reference_evaluate(serialize(candidate))
+                if result.valid and result.pushlap_seconds <= reference.pushlap_seconds * 1.10:
+                    break
+            else:
+                continue
+            minimum = min(minimum, separation)
+            accepted.append(offset)
+            plans.append(np.array(simulator.plan(), dtype=np.float64))
+            validated_laps.append(result.pushlap_seconds)
+            if len(accepted) == count:
+                break
+    if len(accepted) != count:
+        raise RuntimeError("Could not generate enough distinct fast trajectories with valid stints")
+    offsets = np.array(accepted, dtype=np.float64)
+    native_plans = np.array(plans, dtype=np.float64)
+    positions = native_plans[:, :, :2].copy()
+    speeds = native_plans[:, :, 2].copy()
+    checked_laps = np.array(validated_laps, dtype=np.float64)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    temporary = cache.with_suffix(f".{os.getpid()}.tmp")
+    with temporary.open("wb") as stream:
+        np.savez_compressed(
+            stream,
+            offsets=offsets,
+            positions=positions,
+            speeds=speeds,
+            validated_laps=checked_laps,
+            minimum=minimum,
+        )
+    temporary.replace(cache)
+    return offsets, positions, speeds, checked_laps, minimum
+
+
 @lru_cache(maxsize=2)
 def build_bank(
     line: Path, data: Path, count: int, tolerance: float, maximum_iterations: int
@@ -68,66 +172,20 @@ def build_bank(
         raw_tuning = simulator.tuning()
     if not 64 <= len(policy.nodes) <= 1024:
         raise ValueError("The discrete planner requires a line with 64..1024 samples")
-    tuning = {key: value for key, value in raw_tuning.items() if isinstance(value, float)}
-    base = np.array([node.offset for node in policy.nodes], dtype=np.float64)
-    left = np.array([node.left for node in policy.nodes], dtype=np.float64)
-    right = np.array([node.right for node in policy.nodes], dtype=np.float64)
-    samples = len(base)
-    angle = np.arange(samples) * 2 * math.pi / samples
-    accepted = [base]
-    minimum = math.inf
-    for attempt in range(1, 12001):
-        bias = 2 * radical_inverse(attempt, 2) - 1
-        phase = 2 * math.pi * radical_inverse(attempt, 3)
-        phase2 = 2 * math.pi * radical_inverse(attempt, 5)
-        preferred = 0.5 * bias + 0.32 * np.sin(3 * angle + phase) + 0.18 * np.sin(7 * angle + phase2)
-        offset = np.clip(
-            0.4 * base + 0.6 * np.where(preferred >= 0, left, right) * preferred, -right + 0.15, left - 0.15
-        )
-        separation = float(np.min(np.sqrt(np.mean((np.array(accepted) - offset) ** 2, axis=1))))
-        if separation < 0.30:
-            continue
-        minimum = min(minimum, separation)
-        accepted.append(offset)
-        if len(accepted) == count:
-            break
-    if len(accepted) != count:
-        raise RuntimeError("Could not generate enough distinct trajectories")
-    offsets = np.array(accepted, dtype=np.float64)
-    centre = np.array([(node.x, node.y) for node in policy.nodes], dtype=np.float64)
-    normal = np.array([(-node.tangent_y, node.tangent_x) for node in policy.nodes], dtype=np.float64)
-    positions = centre[None, :, :] + normal[None, :, :] * offsets[:, :, None]
+    offsets, positions, speeds, checked_laps, minimum = native_trajectories(policy, data, count)
     before = positions - np.roll(positions, 1, axis=1)
     after = np.roll(positions, -1, axis=1) - positions
     distance = np.linalg.norm(after, axis=2)
     denominator = np.linalg.norm(before, axis=2) * distance * np.linalg.norm(before + after, axis=2)
     curvature = 2 * np.abs(before[:, :, 0] * after[:, :, 1] - before[:, :, 1] * after[:, :, 0])
     curvature /= np.maximum(0.001, denominator)
-    reference = tuning["maxForwardSpeed"] / 17.0
-    grip = LATERAL_ACCELERATION * 0.72
-    grip_array = grip * np.array([node.surface_grip for node in policy.nodes])[None, :]
-    divisor = curvature - grip_array * DOWNFORCE_GAIN / reference**2
-    speeds = np.minimum(reference + 30 / 3.6, np.sqrt(grip_array / np.maximum(0.000001, divisor)))
-    braking = tuning["brakeDeceleration"] / 17.0 * tuning["brakeLowSpeedScale"] * 0.6
-    acceleration = tuning["engineAcceleration"] / 17.0 * 0.55
-    for _ in range(4):
-        for sample in range(samples - 1, -1, -1):
-            speeds[:, sample] = np.minimum(
-                speeds[:, sample],
-                np.sqrt(speeds[:, (sample + 1) % samples] ** 2 + 2 * braking * distance[:, sample]),
-            )
-        for sample in range(samples):
-            speeds[:, sample] = np.minimum(
-                speeds[:, sample],
-                np.sqrt(speeds[:, sample - 1] ** 2 + 2 * acceleration * distance[:, sample - 1]),
-            )
     laps = np.sum(2 * distance / (speeds + np.roll(speeds, -1, axis=1)), axis=1)
     if float(np.max(laps)) > float(np.min(laps)) * 1.30:
         raise RuntimeError("Generated trajectories exceed the 30% profile lap-time spread")
     values, candidates, iterations, residual = solve(
         offsets, speeds, policy.lap_length, tolerance, maximum_iterations
     )
-    for array in (positions, offsets, speeds, curvature, values, candidates, laps):
+    for array in (positions, offsets, speeds, curvature, values, candidates, laps, checked_laps):
         array.flags.writeable = False
     return TrajectoryBank(
         policy,
@@ -142,4 +200,5 @@ def build_bank(
         residual,
         minimum,
         laps,
+        checked_laps,
     )

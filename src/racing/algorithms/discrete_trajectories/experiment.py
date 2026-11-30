@@ -24,7 +24,9 @@ from racing.helpers.telemetry import TELEMETRY_HEADER, telemetry_row
 class RunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     trajectories: int = Field(default=100, ge=4, le=256)
-    racers: int = Field(default=2, ge=2, le=16)
+    racers: int = Field(default=2, ge=1, le=16)
+    laps: int = Field(default=3, ge=1, le=10)
+    start_line: int | None = Field(default=None, ge=0, le=255)
     seed: int = Field(default=7, ge=0, le=4294967279)
     seconds: float = Field(default=300, ge=1, le=600)
     output: Path
@@ -33,13 +35,17 @@ class RunOptions(BaseModel):
     synchronized: bool = False
     leader_scale: float = Field(default=1.0, ge=0.4, le=1)
     free_rollout: bool = False
-    normal_speed_kmh: float = Field(default=280, ge=100, le=400)
-    boost_speed_kmh: float = Field(default=310, ge=100, le=400)
+    normal_speed_kmh: float = Field(default=400, ge=100, le=400)
+    boost_speed_kmh: float = Field(default=400, ge=100, le=400)
     boost_distance: float = Field(default=80, ge=10, le=160)
+    dropout: float = Field(default=0, ge=0, le=1)
+    measurement_noise: float = Field(default=0, ge=0, le=1)
 
     @model_validator(mode="after")
     def validate_output(self) -> Self:
         self.output.resolve().relative_to(ROOT / "Build")
+        if self.start_line is not None and self.start_line >= self.trajectories:
+            raise ValueError("Start line must be in the trajectory bank")
         Options(normal_speed_kmh=self.normal_speed_kmh, boost_speed_kmh=self.boost_speed_kmh)
         return self
 
@@ -47,6 +53,8 @@ class RunOptions(BaseModel):
 class Arguments(argparse.Namespace):
     trajectories: int
     racers: int
+    laps: int
+    start_line: int | None
     seed: int
     seconds: float
     output: Path
@@ -58,6 +66,8 @@ class Arguments(argparse.Namespace):
     normal_speed_kmh: float
     boost_speed_kmh: float
     boost_distance: float
+    dropout: float
+    measurement_noise: float
 
 
 def run(options: RunOptions) -> dict[str, object]:
@@ -79,13 +89,23 @@ def run(options: RunOptions) -> dict[str, object]:
                     "normal_speed_kmh": options.normal_speed_kmh,
                     "boost_speed_kmh": options.boost_speed_kmh,
                     "boost_distance": options.boost_distance,
+                    "initial_line": options.start_line
+                    if options.start_line is not None
+                    else index * options.trajectories // options.racers,
+                    "dropout": options.dropout,
+                    "measurement_noise": options.measurement_noise,
                 }
             }
         )
-        for racer in initial.racers
+        for index, racer in enumerate(initial.racers)
     )
     config = initial.model_copy(
-        update={"racers": racers, "output": output, "mode": "live" if options.live else "headless"}
+        update={
+            "racers": racers,
+            "laps": options.laps,
+            "output": output,
+            "mode": "live" if options.live else "headless",
+        }
     )
     atomic_write(output / "config.json", config.model_dump_json(indent=2) + "\n")
     began = time.perf_counter()
@@ -99,6 +119,26 @@ def run(options: RunOptions) -> dict[str, object]:
         environment = stack.enter_context(RaceEnvironment(config))
         setup = time.perf_counter() - began
         bank = build_bank(config.data / "silverstone.ffline", config.data, options.trajectories, 0.01, 1200)
+        for index, racer in enumerate(environment.racers):
+            line_id = (
+                options.start_line
+                if options.start_line is not None
+                else index * options.trajectories // options.racers
+            )
+            station = 0.01 - index * 7
+            coordinate = station % bank.policy.lap_length / bank.policy.lap_length * bank.offsets.shape[1]
+            first = int(coordinate)
+            fraction = coordinate - first
+            lane = float(
+                bank.offsets[line_id, first] * (1 - fraction)
+                + bank.offsets[line_id, (first + 1) % bank.offsets.shape[1]] * fraction
+            )
+            racer.state = racer.simulator.reset(station, lane)
+        with (output / "trajectory-checks.csv").open("w", newline="") as stream:
+            checks = csv.writer(stream)
+            checks.writerow(("line", "native_valid_stint", "native_pushlap_s"))
+            for line, seconds in enumerate(bank.validated_laps):
+                checks.writerow((line, True, seconds))
         trajectories = stack.enter_context((output / "trajectories.csv").open("w", newline=""))
         writer = csv.writer(trajectories)
         writer.writerow(("line", "station_m", "x_m", "y_m", "speed_mps", "lane_m"))
@@ -254,6 +294,8 @@ def run(options: RunOptions) -> dict[str, object]:
             "circuit": "silverstone",
             "trajectories": options.trajectories,
             "cars": options.racers,
+            "laps": options.laps,
+            "start_line": options.start_line,
             "seed": options.seed,
             "seconds": environment.steps * DT,
             "planning": not options.fixed,
@@ -263,6 +305,8 @@ def run(options: RunOptions) -> dict[str, object]:
             "normal_speed_kmh": options.normal_speed_kmh,
             "boost_speed_kmh": options.boost_speed_kmh,
             "boost_distance_m": options.boost_distance,
+            "dropout": options.dropout,
+            "measurement_noise": options.measurement_noise,
             "maximum_speeds_kmh": maximum_speeds,
             "lap_times_s": {racer.name: [lap.seconds for lap in racer.laps] for racer in result.racers},
             "boost_events": sum(
@@ -272,6 +316,11 @@ def run(options: RunOptions) -> dict[str, object]:
             ),
             "boost_car_seconds": sum(
                 racer.driver.stats.boost_seconds
+                for racer in environment.racers
+                if isinstance(racer.driver, DiscreteDriver)
+            ),
+            "recovery_car_seconds": sum(
+                racer.driver.stats.recovery_seconds
                 for racer in environment.racers
                 if isinstance(racer.driver, DiscreteDriver)
             ),
@@ -291,6 +340,9 @@ def run(options: RunOptions) -> dict[str, object]:
             "minimum_line_rms_m": bank.minimum_separation,
             "fastest_profile_lap_s": float(np.min(bank.profile_laps)),
             "slowest_profile_lap_s": float(np.max(bank.profile_laps)),
+            "native_validated_trajectories": len(bank.validated_laps),
+            "fastest_native_pushlap_s": float(np.min(bank.validated_laps)),
+            "slowest_native_pushlap_s": float(np.max(bank.validated_laps)),
             "setup_s": setup,
             "model_bytes": sum(
                 array.nbytes
@@ -301,6 +353,7 @@ def run(options: RunOptions) -> dict[str, object]:
                     bank.curvature,
                     bank.values,
                     bank.candidates,
+                    bank.validated_laps,
                 )
             ),
             "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024,
@@ -319,6 +372,10 @@ def run(options: RunOptions) -> dict[str, object]:
             "all_laps_valid": all(
                 racer.laps and all(lap.valid for lap in racer.laps) for racer in result.racers
             ),
+            "all_stints_valid": all(
+                racer.finished and not racer.failure and all(lap.valid for lap in racer.laps)
+                for racer in result.racers
+            ),
             "clean_corner_passes": corner_passes,
             "overlap_episodes": contacts,
             "finished": sum(racer.finished for racer in result.racers),
@@ -336,6 +393,8 @@ def main() -> int:
     )
     parser.add_argument("--trajectories", type=int, default=100)
     parser.add_argument("--racers", type=int, default=2)
+    parser.add_argument("--laps", type=int, default=3)
+    parser.add_argument("--start-line", type=int)
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--seconds", type=float, default=300)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -345,9 +404,11 @@ def main() -> int:
     parser.add_argument("--synchronized", action="store_true")
     parser.add_argument("--leader-scale", type=float, default=1.0)
     parser.add_argument("--free-rollout", action="store_true")
-    parser.add_argument("--normal-speed-kmh", type=float, default=280)
-    parser.add_argument("--boost-speed-kmh", type=float, default=310)
+    parser.add_argument("--normal-speed-kmh", type=float, default=400)
+    parser.add_argument("--boost-speed-kmh", type=float, default=400)
     parser.add_argument("--boost-distance", type=float, default=80)
+    parser.add_argument("--dropout", type=float, default=0)
+    parser.add_argument("--measurement-noise", type=float, default=0)
     args = parser.parse_args(namespace=Arguments())
     try:
         run(RunOptions.model_validate(vars(args)))

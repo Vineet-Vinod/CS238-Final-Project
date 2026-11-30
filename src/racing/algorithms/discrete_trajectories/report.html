@@ -100,6 +100,9 @@
       width: 100%;
       font: 13px monospace;
     }
+    #comparison {
+      overflow-x: auto;
+    }
     td,
     th {
       text-align: right;
@@ -114,10 +117,9 @@
       color: #fb923c;
     }
   </style>
-  <h1>Discrete paths. One race.</h1>
+  <h1>Qualifying pace restored.</h1>
   <p>
-    Can discrete racing lines and beliefs about nearby cars produce useful
-    racing on a laptop?
+    Trained speed profiles, 100 validated trajectories and racing at about 352 km/h.
   </p>
 
   <section>
@@ -180,18 +182,18 @@
       Native car contacts retire both cars.
     </p>
     <p>
-      The current experiment uses equal base pace with a 280 km/h normal target cap
-      and a 310 km/h allowance for a challenger within 80 m. Eligibility lasts up to
-      12 seconds after the latest qualifying estimate, or until the challenger clears
-      the pass by 12 m. The cap changes gradually. Trajectory speed profiles and
-      traffic braking still apply, so an allowance does not guarantee that speed.
-      Ego rollouts use the same cap; opponent forecasts assume constant speed.
+      The bank retains the saved controller and trained speed multipliers. Each
+      accepted trajectory completed three valid native laps in isolation. The
+      qualifying line keeps its exact trained settings. Alternative geometry gets
+      small speed corrections when needed. Switching requires a straight enough
+      section, grip margin and good current tracking.
     </p>
     <p>
-      The historical 55% leader-pacing proof produced clean two-car passes with a
-      large slowdown. The current smaller speed-cap penalty has not produced
-      two-car overtakes. Compare matched equal-280 and equal-310 controls below.
-      The replay shows actual speeds, the target cap and eligibility separately.
+      Normal qualifying corner cutting is measured from a reference lap. Recovery
+      briefly limits speed only when deviation exceeds that envelope. Speed caps
+      and injected observation noise are optional experiments. Opponent trajectory
+      IDs remain hidden. Inspect completed stints and failures separately: valid
+      recorded laps do not mean every car finished the race.
     </p>
     <p>
       The recorded overlap count matters. A position swap with contact is not a
@@ -222,7 +224,7 @@
       the value of future information.
     </p>
     <p>
-      Generated speed profiles use a conservative grip and braking model. Execution uses the
+      Speed profiles use the existing native planner and trained policy. Execution uses the
       unchanged simulator's engine, tires, suspension, track limits and collision retirement.
       Independent opponent beliefs omit correlations. Constant-speed longitudinal forecasts and
       short lateral extrapolation can fail when nearby cars brake or merge together.
@@ -362,7 +364,7 @@
         ctx.restore();
       });
       document.getElementById("time").textContent =
-        `${data.times[index].toFixed(1)} s · car-${ego[0] + 1} · ${(ego[4] * 3.6).toFixed(0)} km/h · line ${ego[5]} → ${ego[6]} · pace ${ego[8].toFixed(2)}${ego[9] ? " · yielding" : ""}${ego[10] ? ` · cap ${ego[10].toFixed(0)} km/h${ego[11] ? " · boost eligible" : ""}` : ""}`;
+        `${data.times[index].toFixed(1)} s · car-${ego[0] + 1} · ${(ego[4] * 3.6).toFixed(0)} km/h · line ${ego[5]} → ${ego[6]} · pace ${ego[8].toFixed(2)}${ego[9] ? " · yielding" : ""}${ego[10] >= 400 ? " · native speed plan" : ego[10] ? ` · cap ${ego[10].toFixed(0)} km/h${ego[11] ? " · boost eligible" : ""}` : ""}`;
       requestAnimationFrame(render);
     }
     const results = [...document.querySelectorAll("details")].map((d) => ({
@@ -372,7 +374,10 @@
     const columns = [
       ["Run", "name"],
       ["Lines", "trajectories"],
+      ["Cars", "cars"],
       ["Finished", "finished"],
+      ["DNFs", "failures"],
+      ["Best flying, s", "flying"],
       ["Clean passes", "clean_passes"],
       ["Clean corner passes", "clean_corner_passes"],
       ["Contacts", "overlap_episodes"],
@@ -392,7 +397,12 @@
       columns.forEach(([, key]) => {
         const cell = row.insertCell();
         let v = r[key];
-        if (key === "peak_rss_bytes") v = (v / 1048576).toFixed(1);
+        if (key === "flying") {
+          const laps = Object.values(r.lap_times_s ?? {}).flatMap(times => times.slice(1));
+          v = laps.length ? Math.min(...laps).toFixed(3) : "—";
+        }
+        else if (key === "failures") v = Object.keys(v ?? {}).length;
+        else if (key === "peak_rss_bytes") v = (v / 1048576).toFixed(1);
         else if (typeof v === "number" && !Number.isInteger(v))
           v = v.toFixed(2);
         cell.textContent = v ?? "—";
