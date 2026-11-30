@@ -50,6 +50,19 @@ class Belief:
 class DecisionStats:
     decisions: int = 0
     switches: int = 0
+    yields: int = 0
+    yield_seconds: float = 0.0
     maximum_seconds: float = 0.0
     total_seconds: float = 0.0
     maximum_cpu_seconds: float = 0.0
+
+
+@dataclass(frozen=True)
+class PassEvent:
+    time_seconds: float
+    overtaker: str
+    passed: str
+    station_metres: float
+    order_gap_metres: float
+    lateral_gap_metres: float
+    corner: bool

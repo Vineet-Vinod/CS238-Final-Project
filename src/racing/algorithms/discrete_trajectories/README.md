@@ -13,8 +13,8 @@ From the repository root on Linux:
 ```sh
 make python-check
 make discrete-race
-make discrete-benchmark ARGS='--trajectories 100 --racers 12 --seconds 180'
-make discrete-live ARGS='--racers 6 --seconds 180'
+make discrete-benchmark ARGS='--seed 19 --output Build/discrete-racing/my-overtaking-run'
+make discrete-live ARGS='--racers 2 --seconds 300'
 make discrete-sweep
 make discrete-report ARGS='Build/discrete-racing/<run>'
 ```
@@ -33,16 +33,25 @@ DriverConfig(
 )
 ```
 
+The default is the overtaking proof: 100 trajectories, two cars and a 300-second
+limit for one lap. Larger grids are experimental and still produce contacts.
+
 The CLI accepts `--trajectories 4..256`, `--racers 2..16`, `--seconds 1..600`,
-`--seed`, `--output`, `--fixed`, `--synchronized` and `--live`. Outputs must be in
+`--seed`, `--output`, `--fixed`, `--synchronized`, `--leader-scale 0.4..1`,
+`--free-rollout` and `--live`. Outputs must be in
 an empty directory under `Build`. The timestamped default avoids overwriting
 previous experiments. `--fixed` disables planned switches but retains the same
-bank, initial-line selection and following controller. `--synchronized` stresses
+bank, initial-line selection, adaptive pace and following controller.
+`--leader-scale 1` disables adaptive slowing. `--free-rollout` removes traffic
+braking from the ego forecast while keeping execution braking enabled. These
+controls are independent. `--synchronized` stresses
 all agents' decisions in the same frame. Normal decisions run at 5 Hz with
 staggered phases; steering and longitudinal control run at 120 Hz.
 
-The sweep compares 25, 50, 100 and 200 trajectories, a fixed-line baseline, a
-second seed and a synchronized 16-car stress case. Set `DISCRETE_SWEEP_OUTPUT`
+The sweep compares 25, 50, 100 and 200 trajectories on 12-car grids, a fixed-line
+baseline, a second seed and a synchronized 16-car stress case. It retains the
+original grid sizes for latency comparisons; it is not the overtaking proof.
+Set `DISCRETE_SWEEP_OUTPUT`
 to choose its parent directory and `DISCRETE_SWEEP_SECONDS` to change the lap-run
 time limit. Stress cases intentionally stop after 20 simulated seconds, so their
 timeouts are not lap failures or crashes.
@@ -99,39 +108,59 @@ progress minus travel time and switching cost. The discount is
 
 Online planning ranks all IDs and rolls out at most 16 promising targets over
 three seconds. Eight stratified samples per opponent approximate expected
-collision risk. The offline value is the terminal value. A separate belief-based
-following rule limits closing speed. This is a factored belief rollout with a
+collision risk. Ego station and speed advance in 0.25-second steps with acceleration
+and braking limits. The same belief-based traffic speed limit constrains both the
+forecast and execution. This removes the previous assumption that a blocked car
+can keep making free-space progress. A small hold-line bonus discourages needless
+switches without outweighing a useful passing line. Opponent forecasts still
+assume constant longitudinal speed. The offline value is the terminal value.
+This is a factored belief rollout with a
 value-iteration terminal table, not an exact belief-space POMDP solution, learned
 RL weights, or a converged multi-agent equilibrium. The convergence criterion
 applies only to the offline graph. The risk rollout has a fixed horizon.
+
+Adaptive pacing deliberately creates passing opportunities. A car with no observed
+opponent in the next 90 m yields to the nearest challenger 18 to 80 m behind,
+provided its speed is above 12 m/s. Only belief estimates less than one second old
+can trigger this. Its target pace falls to 55% of its configured base pace, with
+a maximum decrease of 0.10 pace units per second. It yields until the challenger
+is 12 m ahead, the estimate goes stale, or 18 seconds elapse. Pace then recovers
+at 0.08 units per second, with a 10-second cooldown. The 18 m rear threshold keeps
+a newly leading car from yielding while the previous pass is still clearing.
+This is a hand-designed pace controller, not a policy learned by value iteration.
 
 ## Evaluation
 
 Each run saves the race config, native results, per-car telemetry, replay CSV,
 trajectory CSV and a summary of solver residual, trajectory separation, profile
 times, decision latency, whole-environment frame latency, contacts and passes.
+`passes.csv` records the time, car names, station, race-order gap and lateral gap
+of each counted pass. The replay records pace and yielding state, and its pass
+buttons jump to three seconds before each event.
 A native frame is two 120 Hz steps. It includes environment observation creation,
 all active policies and vehicle stepping; file writes and rendering are outside
 the timer. Maximum decision CPU time is recorded separately from wall time.
 The native CPU quota can add wall-clock pauses, which is why timing sweeps use
 the unthrottled live-mode guard. A measured maximum is not a hard real-time bound.
 
-A clean pass requires a reversal of unwrapped race order with 5 m clearance while
+A clean pass requires a reversal of unwrapped race order with a 5 m centre gap while
 both cars remain active. Corner passes require absolute native yaw rate above
 0.1 rad/s at the pass. Contacts come from the environment's oriented-body contact
 checks. Finished and retired cars cannot create pass counts or fake contacts.
 Gray cars in the HTML replay have finished or retired; red outlines are only
 approximate visual footprint checks.
 
-The first full 12-car run completed valid laps without native contact, but did
-not produce overtakes. The method therefore establishes small-memory inference
-and line switching, not competitive close racing. The following rule and risk
-penalty remain conservative. More trajectories alone do not solve that problem.
+The original full 12-car runs completed valid laps without native contact but
+produced no overtakes. Adaptive slowing now produces actual clean passes in the
+two-car proof. It does not establish reliable pack racing or equal-pace racecraft.
+The larger grid still has collisions, and the slower leader is an intentional
+source of speed advantage.
 
-See `results.json` for measurements from this repository. The standalone report
+See `results.json` for the original measurements and `overtaking-results.json`
+for the adaptive proof and its controls. The standalone report
 is generated with `make discrete-report` and opens directly in a browser.
 
-### Recorded laptop results
+### Original laptop results
 
 Twelve cars, seed 7, one lap, default staggered decisions:
 
@@ -159,7 +188,33 @@ The live bridge matched the existing package, but the graphical smoke run was
 stopped by the currently available memory cap before completing. It remains
 unverified. No memory limit was relaxed and no simulator assets were changed.
 
-One model mismatch deserves a follow-up: the rollout forecasts free-space ego
-progress, while the execution following rule can brake before that forecast
-expects. This can remove the incentive to leave a blocked line. It is a plausible
-cause of the observed lack of overtakes, not a tested causal result.
+### Adaptive overtaking proof
+
+The proof uses the unchanged simulator with contact retirement and invalid-lap
+retirement enabled. See `overtaking-results.json` for measured outcomes, including
+failed controls and the six-car test. The regression suite includes a complete
+two-car race that must finish valid laps, make a pass and have no contacts.
+
+| Configuration | Seed | Passes / corner passes | Finished | Contacts | p99 / max frame, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Adaptive, 2 cars | 7 | 3 / 3 | 2 | 0 | 1.78 / 2.36 |
+| Adaptive, 2 cars | 19 | 3 / 2 | 2 | 0 | 1.86 / 3.72 |
+| Adaptive, 2 cars | 41 | 5 / 2 | 2 | 0 | 3.05 / 4.52 |
+| Fixed lines, adaptive pace | 7 | 0 / 0 | 2 | 0 | 0.54 / 1.45 |
+| Switching, adaptive pace disabled | 7 | 0 / 0 | 0 | 1 | 1.88 / 2.12 |
+| Switching, free-space ego forecast | 7 | 5 / 3 | 2 | 0 | 1.42 / 1.69 |
+| Adaptive, 6 cars | 7 | 4 / 3 | 2 | 2 | 6.11 / 9.51 |
+
+The default race first counts a pass at 8.125 s, then at 18.042 s and 24.483 s.
+Both cars finish valid laps by 162.725 s. Across the three two-car seeds, peak
+process RSS is about 107 MiB; the shared model still uses 9.2 MB. These are headless
+native timings, with file writes and rendering excluded.
+
+The controls show that fixed lines do not pass just because the leader slows.
+They do not show that traffic-aware rollout is necessary for passing: the
+free-space forecast also passes on this seed. Adaptive pacing, following control,
+rollout integration and a smaller hold-line bonus changed together from the
+original algorithm, so their individual effects are not isolated. The no-yield
+control collides, and the six-car case retires four cars. Three clean two-car seeds
+are a first proof, not a safety guarantee. The next problem is safe merging in
+traffic, before raising the default car count.

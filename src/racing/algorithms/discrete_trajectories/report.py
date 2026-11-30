@@ -13,17 +13,21 @@ def build_report(directory: Path, template: Path) -> Path:
         for row in csv.DictReader(stream):
             frames.setdefault(row["time_s"], []).append(
                 [
-                    float(row[key])
-                    for key in (
-                        "car",
-                        "x_m",
-                        "y_m",
-                        "heading",
-                        "speed_mps",
-                        "line",
-                        "target",
-                        "active",
-                    )
+                    *(
+                        float(row[key])
+                        for key in (
+                            "car",
+                            "x_m",
+                            "y_m",
+                            "heading",
+                            "speed_mps",
+                            "line",
+                            "target",
+                            "active",
+                        )
+                    ),
+                    float(row.get("pace", "1")),
+                    float(bool(row.get("yield_to", ""))),
                 ]
             )
     lines: dict[str, list[list[float]]] = {}
@@ -56,11 +60,16 @@ def build_report(directory: Path, template: Path) -> Path:
         rows.append(
             f"<details><summary>{html.escape(result.parent.name)}</summary><pre>{html.escape(result.read_text())}</pre></details>"
         )
+    events: list[dict[str, str]] = []
+    if (directory / "passes.csv").exists():
+        with (directory / "passes.csv").open() as stream:
+            events = list(csv.DictReader(stream))
     data = {
         "times": [float(time) for time in frames],
         "frames": list(frames.values()),
         "lines": paths,
         "road": road,
+        "passes": events,
     }
     document = template.read_text().replace("__RACE_DATA__", json.dumps(data, separators=(",", ":")))
     document = document.replace("__SUMMARY__", html.escape(summary)).replace("__RESULTS__", "\n".join(rows))

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from racing.algorithms.discrete_trajectories import DiscreteDriver, race_config
 from racing.algorithms.discrete_trajectories.bank import build_bank
+from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import PassEvent
 from racing.helpers.config import ROOT
 from racing.helpers.environment import DT, RaceEnvironment
 from racing.helpers.files import atomic_write
@@ -23,13 +24,15 @@ from racing.helpers.telemetry import TELEMETRY_HEADER, telemetry_row
 class RunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     trajectories: int = Field(default=100, ge=4, le=256)
-    racers: int = Field(default=12, ge=2, le=16)
+    racers: int = Field(default=2, ge=2, le=16)
     seed: int = Field(default=7, ge=0, le=4294967279)
-    seconds: float = Field(default=180, ge=1, le=600)
+    seconds: float = Field(default=300, ge=1, le=600)
     output: Path
     live: bool = False
     fixed: bool = False
     synchronized: bool = False
+    leader_scale: float = Field(default=0.55, ge=0.4, le=1)
+    free_rollout: bool = False
 
     @model_validator(mode="after")
     def validate_output(self) -> Self:
@@ -46,6 +49,8 @@ class Arguments(argparse.Namespace):
     live: bool
     fixed: bool
     synchronized: bool
+    leader_scale: float
+    free_rollout: bool
 
 
 def run(options: RunOptions) -> dict[str, object]:
@@ -57,7 +62,16 @@ def run(options: RunOptions) -> dict[str, object]:
         options.trajectories, options.racers, options.seed, options.seconds, not options.fixed
     )
     racers = tuple(
-        racer.model_copy(update={"parameters": {**racer.parameters, "synchronized": options.synchronized}})
+        racer.model_copy(
+            update={
+                "parameters": {
+                    **racer.parameters,
+                    "synchronized": options.synchronized,
+                    "leader_scale": options.leader_scale,
+                    "traffic_rollout": not options.free_rollout,
+                }
+            }
+        )
         for racer in initial.racers
     )
     config = initial.model_copy(
@@ -68,6 +82,7 @@ def run(options: RunOptions) -> dict[str, object]:
     frames: list[float] = []
     passes = 0
     corner_passes = 0
+    pass_events: list[PassEvent] = []
     contacts = 0
     order: dict[tuple[int, int], int] = {}
     with ExitStack() as stack:
@@ -97,10 +112,25 @@ def run(options: RunOptions) -> dict[str, object]:
         replay = stack.enter_context((output / "race.csv").open("w", newline=""))
         logger = csv.writer(replay)
         logger.writerow(
-            ("time_s", "car", "line", "target", "station_m", "speed_mps", "x_m", "y_m", "heading", "active")
+            (
+                "time_s",
+                "car",
+                "line",
+                "target",
+                "station_m",
+                "speed_mps",
+                "x_m",
+                "y_m",
+                "heading",
+                "active",
+                "pace",
+                "yield_to",
+            )
         )
         live = stack.enter_context(LiveSession(config)) if options.live else None
         frame = 0.0
+        cpu_frame = 0.0
+        cpu_frames: list[float] = []
         while not environment.done:
             if live and environment.steps % 4 == 0:
                 try:
@@ -111,11 +141,15 @@ def run(options: RunOptions) -> dict[str, object]:
                 if controls.paused:
                     continue
             began = time.perf_counter()
+            cpu_began = time.process_time()
             environment.step()
+            cpu_frame += (time.process_time() - cpu_began) * 1000
             frame += (time.perf_counter() - began) * 1000
             if environment.steps % 2 == 0:
                 frames.append(frame)
                 frame = 0
+                cpu_frames.append(cpu_frame)
+                cpu_frame = 0
             for first, a in enumerate(environment.racers):
                 for second in range(first + 1, len(environment.racers)):
                     b = environment.racers[second]
@@ -127,8 +161,21 @@ def run(options: RunOptions) -> dict[str, object]:
                     if current:
                         if key in order and order[key] != current:
                             passes += 1
-                            if abs(a.state.yaw_rate) > 0.1:
+                            overtaker, passed = (a, b) if current > 0 else (b, a)
+                            corner = abs(overtaker.state.yaw_rate) > 0.1
+                            if corner:
                                 corner_passes += 1
+                            pass_events.append(
+                                PassEvent(
+                                    environment.steps * DT,
+                                    overtaker.name,
+                                    passed.name,
+                                    overtaker.state.station,
+                                    abs(difference),
+                                    abs(a.state.lane - b.state.lane),
+                                    corner,
+                                )
+                            )
                         order[key] = current
             if (environment.steps - 1) % 8 == 0:
                 for index, racer in enumerate(environment.racers):
@@ -149,11 +196,30 @@ def run(options: RunOptions) -> dict[str, object]:
                             state.y,
                             state.heading,
                             int(not racer.failure and not racer.finished),
+                            driver.pace,
+                            driver.yield_to or "",
                         )
                     )
         result = environment.result()
         contacts = sum(racer.contact_count for racer in result.racers) // 2
         atomic_write(output / "results.json", result.model_dump_json(indent=2) + "\n")
+        with (output / "passes.csv").open("w", newline="") as stream:
+            events = csv.writer(stream)
+            events.writerow(
+                ("time_s", "overtaker", "passed", "station_m", "order_gap_m", "lateral_gap_m", "corner")
+            )
+            for event in pass_events:
+                events.writerow(
+                    (
+                        event.time_seconds,
+                        event.overtaker,
+                        event.passed,
+                        event.station_metres,
+                        event.order_gap_metres,
+                        event.lateral_gap_metres,
+                        event.corner,
+                    )
+                )
         decisions = 0
         switches = 0
         maximum_decision = 0.0
@@ -175,6 +241,18 @@ def run(options: RunOptions) -> dict[str, object]:
             "seconds": environment.steps * DT,
             "planning": not options.fixed,
             "synchronized": options.synchronized,
+            "leader_scale": options.leader_scale,
+            "traffic_rollout": not options.free_rollout,
+            "yield_events": sum(
+                racer.driver.stats.yields
+                for racer in environment.racers
+                if isinstance(racer.driver, DiscreteDriver)
+            ),
+            "yield_car_seconds": sum(
+                racer.driver.stats.yield_seconds
+                for racer in environment.racers
+                if isinstance(racer.driver, DiscreteDriver)
+            ),
             "converged": True,
             "iterations": bank.iterations,
             "bellman_residual": bank.residual,
@@ -198,11 +276,17 @@ def run(options: RunOptions) -> dict[str, object]:
             "tick_p95_ms": float(np.percentile(timings, 95)),
             "tick_p99_ms": float(np.percentile(timings, 99)),
             "tick_max_ms": float(np.max(timings)),
+            "tick_cpu_p99_ms": float(np.percentile(cpu_frames or [cpu_frame], 99)),
+            "tick_cpu_max_ms": float(np.max(cpu_frames or [cpu_frame])),
             "decision_max_ms": maximum_decision,
             "decision_cpu_max_ms": maximum_cpu_decision,
             "decisions": decisions,
             "switches": switches,
             "clean_passes": passes,
+            "first_pass_s": pass_events[0].time_seconds if pass_events else None,
+            "all_laps_valid": all(
+                racer.laps and all(lap.valid for lap in racer.laps) for racer in result.racers
+            ),
             "clean_corner_passes": corner_passes,
             "overlap_episodes": contacts,
             "finished": sum(racer.finished for racer in result.racers),
@@ -219,14 +303,16 @@ def main() -> int:
         description="Evaluate discrete trajectory beliefs in the unchanged simulator"
     )
     parser.add_argument("--trajectories", type=int, default=100)
-    parser.add_argument("--racers", type=int, default=12)
+    parser.add_argument("--racers", type=int, default=2)
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--seconds", type=float, default=180)
+    parser.add_argument("--seconds", type=float, default=300)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     parser.add_argument("--output", type=Path, default=ROOT / "Build/discrete-racing" / stamp)
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--fixed", action="store_true")
     parser.add_argument("--synchronized", action="store_true")
+    parser.add_argument("--leader-scale", type=float, default=0.55)
+    parser.add_argument("--free-rollout", action="store_true")
     args = parser.parse_args(namespace=Arguments())
     try:
         run(RunOptions.model_validate(vars(args)))

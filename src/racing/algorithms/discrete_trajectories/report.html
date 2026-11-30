@@ -162,6 +162,15 @@
     >
   </section>
   <section>
+    <h2>Pass events</h2>
+    <p>
+      Jump to three seconds before a recorded pass. A pass requires the trailing
+      car to reverse race order and pull at least 5 m ahead while both cars remain
+      active. Native contact retirement and track limits remain enabled.
+    </p>
+    <div id="passes"></div>
+  </section>
+  <section>
     <h2>Experimental model</h2>
     <p>
       Each car selects a lap trajectory, then follows a smooth, grip-limited
@@ -169,6 +178,21 @@
       limited-range observations and chooses a line using a short risk rollout
       and an offline value-iteration table. Execution uses the unchanged simulator.
       Native car contacts retire both cars.
+    </p>
+    <p>
+      In the adaptive experiment, a local leader gradually reduces its pace to
+      55% of its base target when a challenger is 18 to 80 m behind. It restores
+      pace once the challenger clears it by 12 m, or after 18 seconds. A cooldown
+      prevents immediate repeated yielding. Ego rollouts include traffic braking;
+      opponent predictions still assume constant longitudinal speed.
+      This tests deliberately created speed differences, not equal-pace racecraft.
+    </p>
+    <p>
+      The two-car proof produced 3, 3 and 5 clean passes across seeds 7, 19 and 41,
+      with valid completed laps and no contacts. The six-car test still had two
+      contacts and only two finishers. A free-space ego forecast also produced
+      passes, so these runs do not isolate a passing benefit from traffic-aware
+      forecasting. See the controls below.
     </p>
     <p>
       The recorded overlap count matters. A position swap with contact is not a
@@ -219,11 +243,13 @@
       seek = document.getElementById("seek"),
       select = document.getElementById("car");
     for (let i = 0; i < data.frames[0].length; i++)
-      select.add(new Option(String(i), String(i)));
+      select.add(new Option(`car-${i + 1}`, String(i)));
     select.value = String(Math.floor(data.frames[0].length / 2));
     seek.max = data.frames.length - 1;
     let playing = true,
-      position = 0,
+      position = data.passes.length
+        ? Math.max(0, data.times.findIndex(t => t >= Number(data.passes[0].time_s) - 3))
+        : 0,
       last = performance.now();
     document.getElementById("play").onclick = () => {
       playing = !playing;
@@ -337,7 +363,7 @@
         ctx.restore();
       });
       document.getElementById("time").textContent =
-        `${data.times[index].toFixed(1)} s · car ${ego[0]} · ${(ego[4] * 3.6).toFixed(0)} km/h · line ${ego[5]} → ${ego[6]}`;
+        `${data.times[index].toFixed(1)} s · car-${ego[0] + 1} · ${(ego[4] * 3.6).toFixed(0)} km/h · line ${ego[5]} → ${ego[6]} · pace ${ego[8].toFixed(2)}${ego[9] ? " · yielding" : ""}`;
       requestAnimationFrame(render);
     }
     const results = [...document.querySelectorAll("details")].map((d) => ({
@@ -350,7 +376,7 @@
       ["Finished", "finished"],
       ["Clean passes", "clean_passes"],
       ["Clean corner passes", "clean_corner_passes"],
-      ["Overlaps", "overlap_episodes"],
+      ["Contacts", "overlap_episodes"],
       ["p99 ms", "tick_p99_ms"],
       ["Max ms", "tick_max_ms"],
       ["RSS MiB", "peak_rss_bytes"],
@@ -374,6 +400,28 @@
       });
     });
     document.getElementById("comparison").append(table);
+    const passTable = document.createElement("table"),
+      passHeader = passTable.insertRow();
+    ["Replay", "Overtaker", "Passed", "Station, m", "Lateral gap, m", "Corner"].forEach(title => {
+      const th = document.createElement("th");
+      th.textContent = title;
+      passHeader.append(th);
+    });
+    data.passes.forEach(event => {
+      const row = passTable.insertRow(), button = document.createElement("button");
+      button.textContent = `${Number(event.time_s).toFixed(2)} s`;
+      button.onclick = () => {
+        position = Math.max(0, data.times.findIndex(t => t >= Number(event.time_s) - 3));
+        playing = true;
+        document.getElementById("play").textContent = "Pause";
+      };
+      row.insertCell().append(button);
+      [event.overtaker, event.passed, Number(event.station_m).toFixed(1),
+        Number(event.lateral_gap_m).toFixed(2), event.corner === "True" ? "Yes" : "No"
+      ].forEach(value => { row.insertCell().textContent = value; });
+    });
+    if (data.passes.length) document.getElementById("passes").append(passTable);
+    else document.getElementById("passes").textContent = "No recorded pass events.";
     requestAnimationFrame(render);
   </script>
 </html>

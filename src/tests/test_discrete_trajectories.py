@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -7,14 +8,25 @@ from hypothesis import strategies as st
 
 from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, blend
 from racing.algorithms.discrete_trajectories.bank import DISCOUNT_SECONDS, STRIDE, build_bank, solve
-from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import TrajectoryBank
+from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import Belief, TrajectoryBank
+from racing.algorithms.discrete_trajectories.experiment import RunOptions, run
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
 from racing.helpers.environment import RaceEnvironment
+from racing.helpers.racing_dataclasses import Observation
 
 
 @pytest.fixture(scope="module")
 def bank() -> TrajectoryBank:
     return build_bank(ROOT / "Content/Data/silverstone.ffline", ROOT / "Content/Data", 100, 0.01, 1200)
+
+
+@pytest.fixture(scope="module")
+def observation() -> Observation:
+    config = RaceConfig(
+        racers=(DriverConfig(name="ego", algorithm="brake"), DriverConfig(name="other", algorithm="brake"))
+    )
+    with RaceEnvironment(config) as environment:
+        return environment.observations()["ego"]
 
 
 def test_bank_has_100_distinct_fast_bounded_paths(bank: TrajectoryBank) -> None:
@@ -53,12 +65,9 @@ def test_blend_is_bounded_monotone(first: float, second: float) -> None:
     assert blend(lower) <= blend(upper) + 1e-12
 
 
-def test_beliefs_use_observations_and_grow_uncertain_when_missing(bank: TrajectoryBank) -> None:
-    config = RaceConfig(
-        racers=(DriverConfig(name="ego", algorithm="brake"), DriverConfig(name="other", algorithm="brake"))
-    )
-    with RaceEnvironment(config) as environment:
-        observation = environment.observations()["ego"]
+def test_beliefs_use_observations_and_grow_uncertain_when_missing(
+    bank: TrajectoryBank, observation: Observation
+) -> None:
     blind = DiscreteDriver(bank, Options(dropout=1), seed=7)
     blind.update_beliefs(observation)
     assert not blind.beliefs
@@ -88,3 +97,64 @@ def test_transition_starts_at_source_and_finishes_at_target(bank: TrajectoryBank
     assert driver.path(580) == pytest.approx(bank.sample(10, 580)[:2])
     assert abs(blend(0.0001)) < 0.000000001
     assert abs(1 - blend(0.9999)) < 0.000000001
+
+
+@pytest.mark.parametrize("leader_scale", [0.55, 1.0])
+def test_leader_yields_gradually_and_recovers_after_pass(
+    bank: TrajectoryBank, observation: Observation, leader_scale: float
+) -> None:
+    driver = DiscreteDriver(bank, Options(leader_scale=leader_scale), seed=7)
+    car = replace(observation.ego, station=1000, speed=30)
+    observation = replace(observation, ego=car, time=10)
+    belief = Belief(np.full(100, 0.01), 960, 32, car.lane)
+    driver.beliefs["other"] = belief
+    driver.update_pace(observation, 0.2)
+    if leader_scale == 1:
+        assert driver.yield_to is None
+        assert driver.pace == driver.options.pace
+        return
+    assert driver.yield_to == "other"
+    assert driver.pace == pytest.approx(driver.options.pace - 0.02)
+    for step in range(1, 31):
+        driver.update_pace(replace(observation, time=10 + step * 0.2), 0.2)
+    assert driver.pace == pytest.approx(driver.options.pace * leader_scale)
+    belief.station = 1013
+    driver.update_pace(replace(observation, time=16.2), 0.2)
+    assert driver.yield_to is None
+    assert driver.pace == pytest.approx(driver.options.pace * leader_scale + 0.016)
+    # The newly leading car must clear the previous leader before yielding itself.
+    belief.station = 993
+    driver.yield_cooldown = 0
+    driver.update_pace(replace(observation, time=17), 0.2)
+    assert driver.yield_to is None
+    belief.station = 1040
+    driver.beliefs["trailer"] = Belief(np.full(100, 0.01), 960, 32, car.lane)
+    driver.update_pace(replace(observation, time=18), 0.2)
+    assert driver.yield_to is None
+
+
+def test_rollout_accounts_for_braking_behind_slower_traffic(
+    bank: TrajectoryBank, observation: Observation
+) -> None:
+    car = replace(observation.ego, station=1000, speed=30)
+    observation = replace(observation, ego=car)
+    targets = np.array([0], dtype=np.int64)
+    belief = Belief(np.zeros(100), 1030, 10, float(bank.offsets[0, 0]))
+    belief.probabilities[0] = 1
+    driver = DiscreteDriver(bank, Options(), seed=7)
+    driver.beliefs["other"] = belief
+    constrained, _ = driver.forecast(observation, targets, 60)
+    driver.options = Options(traffic_rollout=False)
+    free, _ = driver.forecast(observation, targets, 60)
+    assert free[0, -1] - constrained[0, -1] > 10
+    assert np.all(np.diff(constrained[0]) > 0)
+
+
+def test_native_race_overtakes_and_finishes_valid_laps_without_contact(tmp_path: Path) -> None:
+    summary = run(RunOptions(racers=2, seconds=300, output=tmp_path))
+    assert summary["finished"] == 2
+    assert summary["all_laps_valid"] is True
+    passes = summary["clean_passes"]
+    assert isinstance(passes, int) and passes >= 1
+    assert summary["overlap_episodes"] == 0
+    assert summary["failures"] == {}

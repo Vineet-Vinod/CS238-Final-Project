@@ -36,6 +36,8 @@ class Options(BaseModel):
     observation_range: float = Field(default=160, ge=10, le=500)
     planning: bool = True
     synchronized: bool = False
+    leader_scale: float = Field(default=0.55, ge=0.4, le=1)
+    traffic_rollout: bool = True
 
 
 def blend(fraction: float) -> float:
@@ -76,6 +78,9 @@ class DiscreteDriver(RacingLineDriver):
         self.next_decision = 0.0 if options.synchronized else (seed % 16) * 0.2 / 16
         self.last_update = 0.0
         self.started = False
+        self.yield_to: str | None = None
+        self.yield_started = 0.0
+        self.yield_cooldown = 0.0
         self.braking = self.tuning["brakeDeceleration"] / 17 * self.tuning["brakeLowSpeedScale"] * 0.6
         self.lateral = LATERAL_ACCELERATION
 
@@ -158,10 +163,105 @@ class DiscreteDriver(RacingLineDriver):
             belief.probabilities *= np.exp(-0.5 * (lanes - lane) ** 2 / 0.64) + 0.00001
             belief.probabilities /= np.sum(belief.probabilities)
 
+    def update_pace(self, observation: Observation, dt: float) -> None:
+        car = observation.ego
+        nearby = {
+            name: signed_distance(belief.station, car.station, car.lap_length)
+            for name, belief in self.beliefs.items()
+            if belief.age <= 1
+        }
+        if self.yield_to is not None:
+            opponent = nearby.get(self.yield_to)
+            if opponent is None or opponent > 12 or observation.time - self.yield_started > 18:
+                self.yield_to = None
+                self.yield_cooldown = observation.time + 10
+        elif (
+            self.options.leader_scale < 1
+            and observation.time >= self.yield_cooldown
+            and car.speed > 12
+            and not any(0 < gap < 90 for gap in nearby.values())
+        ):
+            behind = [(abs(gap), name) for name, gap in nearby.items() if -80 < gap < -18]
+            if behind:
+                self.yield_to = min(behind)[1]
+                self.yield_started = observation.time
+                self.stats.yields += 1
+        desired = self.options.pace * (self.options.leader_scale if self.yield_to is not None else 1)
+        self.pace += clamp(desired - self.pace, -0.10 * dt, 0.08 * dt)
+        if self.yield_to is not None:
+            self.stats.yield_seconds += dt
+
+    def traffic_speed(
+        self,
+        stations: FloatArray,
+        lanes: FloatArray,
+        speeds: FloatArray,
+        future: float = 0.0,
+        age: float = 0.0,
+    ) -> FloatArray:
+        limit = np.full_like(stations, 200.0)
+        for belief in self.beliefs.values():
+            if belief.age + age > 2:
+                continue
+            predicted = belief.station + belief.speed * (future + age)
+            gap = (predicted - stations + self.policy.lap_length / 2) % self.policy.lap_length
+            gap -= self.policy.lap_length / 2
+            particles = np.minimum(
+                len(belief.probabilities) - 1,
+                np.searchsorted(np.cumsum(belief.probabilities), (np.arange(8) + 0.5) / 8),
+            ).astype(np.int64)
+            alternatives = lookup(
+                self.bank.offsets, particles[:, None], stations[None, :], self.policy.lap_length
+            )
+            alternatives += clamp(belief.lateral_speed * future, -2, 2)
+            blocking = np.mean(np.abs(alternatives - lanes) < 2.9, axis=0) >= 0.18
+            active = blocking & (gap > 0) & (gap < 100)
+            clearance = np.maximum(0, gap - 8 - 2 * math.sqrt(belief.variance))
+            safe = np.sqrt(belief.speed**2 * 0.8 + 2 * self.braking * 0.6 * clearance)
+            target = np.maximum(0, np.minimum(safe, belief.speed + (clearance - 0.7 * speeds) * 0.6))
+            limit = np.minimum(limit, np.where(active, target, 200))
+        return limit
+
+    def forecast(
+        self, observation: Observation, targets: IntArray, length: float
+    ) -> tuple[FloatArray, FloatArray]:
+        car = observation.ego
+        stations = np.empty((len(targets), 12), dtype=np.float64)
+        lanes = np.empty_like(stations)
+        current = np.full(len(targets), car.station, dtype=np.float64)
+        speeds = np.full(len(targets), car.speed, dtype=np.float64)
+        for step in range(12):
+            target_speed = lookup(self.bank.speeds, targets, current, car.lap_length) * self.pace
+            weight = np.clip((current - car.station) / length, 0, 1)
+            weight = weight**3 * (10 + weight * (-15 + 6 * weight))
+            origin = lookup(
+                self.bank.offsets, np.full(len(targets), self.source, dtype=np.int64), current, car.lap_length
+            )
+            destination = lookup(self.bank.offsets, targets, current, car.lap_length)
+            lane = origin + (destination - origin) * weight
+            if self.options.traffic_rollout:
+                target_speed = np.minimum(
+                    target_speed, self.traffic_speed(current, lane, speeds, step * 0.25)
+                )
+            updated = speeds + np.clip(target_speed - speeds, -self.braking * 0.25, 6 * 0.25)
+            current += (speeds + updated) * 0.125
+            speeds = updated
+            stations[:, step] = current
+            weight = np.clip((current - car.station) / length, 0, 1)
+            weight = weight**3 * (10 + weight * (-15 + 6 * weight))
+            origin = lookup(
+                self.bank.offsets, np.full(len(targets), self.source, dtype=np.int64), current, car.lap_length
+            )
+            destination = lookup(self.bank.offsets, targets, current, car.lap_length)
+            lanes[:, step] = origin + (destination - origin) * weight
+        return stations, lanes
+
     def decide(self, observation: Observation) -> None:
         began = time.perf_counter()
         cpu_began = time.process_time()
+        dt = observation.time - self.last_update
         self.update_beliefs(observation)
+        self.update_pace(observation, dt)
         if self.options.planning and self.source == self.target:
             bank = self.bank
             car = observation.ego
@@ -181,19 +281,7 @@ class DiscreteDriver(RacingLineDriver):
             used = car.speed**2 * bank.curvature[self.source, sample]
             feasible = used + 5.77 * lateral_change / duration**2 <= available * 0.92
             feasible |= targets == self.source
-            speeds = lookup(bank.speeds, targets[:, None], car.station + car.speed * times, car.lap_length)
-            speeds = np.minimum(car.speed + 6 * times, speeds * self.pace)
-            stations = car.station + (car.speed + speeds) * times * 0.5
-            fraction = np.clip((stations - car.station) / length, 0, 1)
-            weight = fraction**3 * (10 + fraction * (-15 + 6 * fraction))
-            origin = lookup(
-                bank.offsets,
-                np.full((len(targets), 1), self.source, dtype=np.int64),
-                stations,
-                car.lap_length,
-            )
-            destination = lookup(bank.offsets, targets[:, None], stations, car.lap_length)
-            lanes = origin + (destination - origin) * weight
+            stations, lanes = self.forecast(observation, targets, length)
             risks = np.zeros_like(stations)
             for belief in self.beliefs.values():
                 if belief.age > 4:
@@ -222,7 +310,7 @@ class DiscreteDriver(RacingLineDriver):
                 bank.values, targets, stations[:, -1], car.lap_length
             )
             scores -= np.sum(np.minimum(1, risks) * discount * 45 * 0.25, axis=1)
-            scores += (targets == self.source) * 0.6
+            scores += (targets == self.source) * 0.05
             scores[~feasible] = -np.inf
             target = int(targets[int(np.argmax(scores))])
             if target != self.source:
@@ -238,32 +326,13 @@ class DiscreteDriver(RacingLineDriver):
 
     def following_speed(self, observation: Observation) -> float:
         car = observation.ego
-        limit = 200.0
-        count = self.options.trajectories
-        lines = np.arange(count, dtype=np.int64)[:, None]
-        stations = car.station + car.speed * np.array([0.0, 0.75, 1.5])
-        alternatives = lookup(self.bank.offsets, lines, stations[None, :], car.lap_length)
-        sample = int(car.station % car.lap_length * self.bank.offsets.shape[1] / car.lap_length)
-        own_lane = self.bank.offsets[self.source, sample] + (
-            self.bank.offsets[self.target, sample] - self.bank.offsets[self.source, sample]
-        ) * self.fraction(car.station)
-        for belief in self.beliefs.values():
-            age = belief.age + observation.time - self.last_update
-            if age > 2:
-                continue
-            station = belief.station + belief.speed * (observation.time - self.last_update)
-            gap = signed_distance(station, car.station, car.lap_length)
-            if not 0 < gap < 100:
-                continue
-            blocking = float(
-                np.sum(belief.probabilities[np.any(np.abs(alternatives - own_lane) < 2.9, axis=1)])
-            )
-            if blocking < 0.18:
-                continue
-            clearance = max(0.0, gap - 8 - 2 * math.sqrt(belief.variance))
-            safe = math.sqrt(belief.speed**2 * 0.8 + 2 * self.braking * 0.6 * clearance)
-            limit = min(limit, safe, belief.speed + (clearance - 0.7 * car.speed) * 0.6)
-        return max(0.0, limit)
+        limit = self.traffic_speed(
+            np.array([car.station]),
+            np.array([car.lane]),
+            np.array([car.speed]),
+            age=observation.time - self.last_update,
+        )
+        return float(limit[0])
 
     def act(self, observation: Observation) -> Action:
         car = observation.ego
@@ -304,7 +373,7 @@ def make_driver(context: PolicyContext, parameters: dict[str, JsonValue]) -> Dis
 
 
 def race_config(
-    trajectories: int = 100, cars: int = 12, seed: int = 7, seconds: float = 180, planning: bool = True
+    trajectories: int = 100, cars: int = 2, seed: int = 7, seconds: float = 300, planning: bool = True
 ) -> RaceConfig:
     racers = tuple(
         DriverConfig(
