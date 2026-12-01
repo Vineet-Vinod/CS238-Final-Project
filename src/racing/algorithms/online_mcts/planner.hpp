@@ -67,6 +67,9 @@ struct Node {
     std::array<double, MaxActions> sums{};
     std::vector<int> actions;
 };
+struct Comparison {
+    double baseline, candidate;
+};
 struct Edge {
     int parent, action;
     std::uint64_t observation;
@@ -82,7 +85,11 @@ class Planner {
             const double *centre, const double *node_scales, const double *native_laps,
             const double *tracking_errors);
     void Search(const double *input, int count, const double *beliefs, std::uint64_t seed, double *output);
-    void Predict(const double *input, int count, const int *intents, int action, int steps, double *output);
+    void Predict(const double *input, int count, const int *intents, int action, int steps,
+                 bool follow_policy, double *output);
+
+    void Compare(const double *input, int count, const int *intents, int action, std::uint64_t seed,
+                 double *output);
 
   private:
     std::array<double, 32> settings_;
@@ -98,12 +105,13 @@ class Planner {
     double Blend(const Car &car, double station) const;
     Pose Geometry(const Car &car, double station) const;
     double Residual(const Car &car, double elapsed) const;
-    Pose Position(const Car &car, double station, double elapsed) const;
+    double Lane(const Car &car, double station, double elapsed) const;
+    Pose Position(const Car &car, double station, double elapsed, bool heading = true) const;
     double Profile(const Car &car, double station) const;
     double Braking(double speed) const;
     double Stopping(double speed) const;
     double SafeSpeed(double available, double reaction) const;
-    double TrafficLimit(const State &state, int car) const;
+    double TrafficLimit(const State &state, int car, const std::array<Pose, MaxCars> &positions) const;
     bool Eligible(const State &state, int car) const;
     bool CanChange(const State &state, int car) const;
     bool LateralFeasible(const State &state, int line, int car) const;
@@ -114,7 +122,12 @@ class Planner {
     double Advance(State &state, int action, bool uncertain = true) const;
     std::vector<int> Actions(const State &state);
     std::uint64_t Observation(const State &state) const;
+    int Continuation(const State &state) const;
     double Rollout(State state, int depth) const;
+    double PolicyValue(State state, int action) const;
+    double CandidateValue(const State &state, int action, const std::mt19937_64 &future,
+                          const std::mt19937_64 &next) const;
+    Comparison CompareRollouts(const State &state, int action) const;
     double Simulate(State state, int node, int depth);
 };
 } // namespace racing_mcts
@@ -125,6 +138,7 @@ void *mcts_create(const double *, const double *, const double *, const double *
                   const double *, const double *);
 void mcts_destroy(void *);
 int mcts_search(void *, const double *, int, const double *, std::uint64_t, double *);
-int mcts_predict(void *, const double *, int, const int *, int, int, double *);
+int mcts_predict(void *, const double *, int, const int *, int, int, int, double *);
+int mcts_compare(void *, const double *, int, const int *, int, std::uint64_t, double *);
 const char *mcts_error();
 }

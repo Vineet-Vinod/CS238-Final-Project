@@ -6,7 +6,13 @@ from typing import cast
 import numpy as np
 
 from racing.algorithms.discrete_trajectories.bank import DOWNFORCE_GAIN, LATERAL_ACCELERATION
-from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, Decision, FloatArray, IntArray
+from racing.algorithms.online_mcts.online_mcts_dataclasses import (
+    Bank,
+    Decision,
+    FloatArray,
+    IntArray,
+    PolicyComparison,
+)
 from racing.algorithms.online_mcts.options import Options
 from racing.helpers.config import ROOT
 
@@ -62,7 +68,7 @@ class NativePlanner:
         try:
             self._library.mcts_abi_version.argtypes = []
             self._library.mcts_abi_version.restype = ctypes.c_int
-            if self._library.mcts_abi_version() != 5:
+            if self._library.mcts_abi_version() != 6:
                 raise RuntimeError("Incompatible MCTS library; run make mcts-build")
         except AttributeError as error:
             raise RuntimeError("MCTS library is stale; run make mcts-build") from error
@@ -87,9 +93,20 @@ class NativePlanner:
             ctypes.POINTER(ctypes.c_int),
             ctypes.c_int,
             ctypes.c_int,
+            ctypes.c_int,
             double_pointer,
         ]
         self._library.mcts_predict.restype = ctypes.c_int
+        self._library.mcts_compare.argtypes = [
+            ctypes.c_void_p,
+            double_pointer,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_int),
+            ctypes.c_int,
+            ctypes.c_uint64,
+            double_pointer,
+        ]
+        self._library.mcts_compare.restype = ctypes.c_int
         self._library.mcts_error.argtypes = []
         self._library.mcts_error.restype = ctypes.c_char_p
         arrays = [
@@ -135,7 +152,7 @@ class NativePlanner:
         state = np.ascontiguousarray(state)
         probabilities = np.ascontiguousarray(probabilities)
         actions = len(self.bank.offsets) * 2
-        output = np.zeros(8 + actions * 3)
+        output = np.zeros(9 + actions * 4)
         pointer = ctypes.POINTER(ctypes.c_double)
         if not self._library.mcts_search(
             self._handle,
@@ -158,9 +175,13 @@ class NativePlanner:
             bool(output[4]),
             float(output[6 + actions * 3]),
             int(output[7 + actions * 3]),
+            int(output[8 + actions * 3]),
+            output[9 + actions * 3 :].copy(),
         )
 
-    def predict(self, state: FloatArray, intents: IntArray, action: int, steps: int = 1) -> FloatArray:
+    def predict(
+        self, state: FloatArray, intents: IntArray, action: int, steps: int = 1, follow_policy: bool = False
+    ) -> FloatArray:
         if (
             state.ndim != 2
             or state.shape[1] != 11
@@ -185,7 +206,36 @@ class NativePlanner:
             integer_intents.ctypes.data_as(ctypes.POINTER(ctypes.c_int)),
             action,
             steps,
+            int(follow_policy),
             output.ctypes.data_as(pointer),
         ):
             raise RuntimeError(self.error())
         return output
+
+    def compare(self, state: FloatArray, intents: IntArray, action: int, seed: int = 7) -> PolicyComparison:
+        if (
+            state.ndim != 2
+            or state.shape[1] != 11
+            or not 1 <= len(state) <= 16
+            or not np.all(np.isfinite(state))
+        ):
+            raise ValueError("Expected finite car states with eleven fields")
+        if intents.shape != (len(state),) or np.any(intents < 0) or np.any(intents >= len(self.bank.offsets)):
+            raise ValueError("Expected valid latent trajectory IDs")
+        if not 0 <= action < len(self.bank.offsets) * 2:
+            raise ValueError("Invalid comparison action")
+        state = np.ascontiguousarray(state)
+        integer_intents = intents.astype(np.int32)
+        output = np.zeros(3)
+        pointer = ctypes.POINTER(ctypes.c_double)
+        if not self._library.mcts_compare(
+            self._handle,
+            state.ctypes.data_as(pointer),
+            len(state),
+            integer_intents.ctypes.data_as(ctypes.POINTER(ctypes.c_int)),
+            action,
+            seed,
+            output.ctypes.data_as(pointer),
+        ):
+            raise RuntimeError(self.error())
+        return PolicyComparison(int(output[0]), float(output[1]), float(output[2]))

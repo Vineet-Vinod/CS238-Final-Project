@@ -154,6 +154,9 @@ def run(options: RunOptions) -> dict[str, object]:
                 "opponent_station_error_m",
                 "baseline_q",
                 "tree_action",
+                "comparison_samples",
+                "candidate_policy_q",
+                "tree_proposal_q",
             ]
         )
         belief_stream = stack.enter_context((output / "beliefs.csv").open("w", newline=""))
@@ -208,6 +211,9 @@ def run(options: RunOptions) -> dict[str, object]:
                             *driver.model_error,
                             decision.baseline_value,
                             decision.tree_action,
+                            decision.comparison_samples,
+                            decision.policy_values[decision.action],
+                            decision.values[decision.tree_action],
                         ]
                     )
                     for name, belief in driver.beliefs.items():

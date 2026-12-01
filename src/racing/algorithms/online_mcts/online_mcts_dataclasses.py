@@ -85,6 +85,15 @@ class Decision:
     eligible: bool
     baseline_value: float
     tree_action: int
+    comparison_samples: int
+    policy_values: FloatArray
+
+
+@dataclass(frozen=True)
+class PolicyComparison:
+    incumbent_action: int
+    baseline_value: float
+    candidate_value: float
 
 
 @dataclass

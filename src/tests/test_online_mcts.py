@@ -308,6 +308,48 @@ def test_pass_reward_is_paid_once_for_a_completed_order_reversal(mcts_bank: Bank
     assert first[-2] - second[-2] == pytest.approx(8)
 
 
+def test_rollout_completes_a_pass_before_returning_to_the_reference(mcts_bank: Bank) -> None:
+    planner = NativePlanner(mcts_bank, Options())
+    intents = np.zeros(2, dtype=np.int64)
+    probabilities = np.zeros((1, 50))
+    probabilities[0, 0] = 1
+    sample = int(1473 * mcts_bank.offsets.shape[1] / mcts_bank.policy.lap_length)
+    for gap, expected in [(40, 6), (-30, 0)]:
+        state = scene(mcts_bank, speed=20, gap=gap)
+        state[0, 3:5] = 6
+        state[0, 2] = mcts_bank.model_offsets[6, sample]
+        state[1, 1] = 10
+        decision = planner.search(state, probabilities, 7)
+        mode = 50 if gap > 0 else 0
+        assert decision.legal[mode] == 1
+        comparison = planner.compare(state, intents, expected + mode)
+        assert comparison.incumbent_action % 50 == expected
+
+
+@pytest.mark.parametrize("seed", [7, 19, 41])
+def test_equivalent_policies_share_the_same_future_randomness(mcts_bank: Bank, seed: int) -> None:
+    planner = NativePlanner(mcts_bank, Options(opponent_switch_rate=2))
+    state = scene(mcts_bank, speed=70, gap=12)
+    state[1, 1] = 70
+    comparison = planner.compare(state, np.zeros(2, dtype=np.int64), 0, seed)
+    assert comparison.incumbent_action == 50
+    assert comparison.candidate_value == comparison.baseline_value
+
+
+def test_action_selection_compares_complete_policies(mcts_bank: Bank) -> None:
+    planner = NativePlanner(mcts_bank, Options())
+    state = scene(mcts_bank, speed=20, gap=40)
+    state[0, 3:5] = 6
+    state[1, 1] = 10
+    probabilities = np.zeros((1, 50))
+    probabilities[0, 0] = 1
+    decision = planner.search(state, probabilities, 7)
+    assert decision.comparison_samples == 3
+    assert 2 <= np.sum(np.isfinite(decision.policy_values)) <= 4
+    assert decision.policy_values[decision.action] >= decision.baseline_value
+    assert decision.nodes <= decision.iterations + 1
+
+
 @pytest.mark.parametrize(
     "parameters",
     [

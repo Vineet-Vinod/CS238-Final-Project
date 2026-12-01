@@ -1,6 +1,6 @@
 # Online MCTS racing
 
-This prototype uses 50 full-track racing lines, two speed modes and online belief-tree search every 0.1 seconds. Simulator code and assets are unchanged. The latest experiment subtracts 30 km/h from every unboosted target speed and assigns the speed profile automatically from a 500 m distance threshold. Repeated overtaking remains unresolved.
+This prototype uses 50 full-track racing lines, two speed modes and online belief-tree search every 0.1 seconds. Simulator code and assets are unchanged. The current planner evaluates complete passing maneuvers against an incumbent policy with matched hidden-state samples and future randomness. It can retake the lead, although passing frequency still varies across seeds.
 
 ## State, actions and observations
 
@@ -18,9 +18,15 @@ Geometry changes follow quintic blends over at least 60 m and two seconds of ini
 
 The planner uses POMCP-style root sampling and UCT over action/observation histories, following [Silver and Veness, 2010](https://proceedings.neurips.cc/paper/2010/file/edfbe1afcf9246bb0d40eb4d8027d90f-Paper.pdf). Each simulation samples hidden opponent line IDs from current beliefs. Future x/y observations, quantized to 1.5 m cells, branch the tree. Python maintains the external categorical filter. This is an approximate POMDP planner with no convergence claim for the native simulator.
 
-The default is 16 simulations over six seconds. Progressive widening admits approximately `2 * sqrt(visits)` actions. The reference line and current target are considered first when feasible. Locally equivalent alternatives are pruned; the remaining order mixes a speed prior with random alternatives. Rollouts prefer the reference line whenever feasible. Single-action roots stop after one simulation, and the tree has at most 17 history nodes at the default budget.
+The default is 16 tree simulations over six seconds. Progressive widening admits approximately `2 * sqrt(visits)` actions. The incumbent action, reference line and current target are considered first when feasible. Locally equivalent alternatives are pruned; the remaining order mixes a speed prior with random alternatives. Single-action roots stop after one simulation, and the tree has at most 17 history nodes at the default budget.
 
-Each simulation also evaluates that reference-line rollout policy from the same sampled initial hidden state. Search first proposes its most visited root action. It uses the proposal only when its estimated value exceeds the mean reference-rollout value; otherwise it follows the reference policy. This conservative fallback prevents finite-budget exploration costs from making a good reference policy appear worse than a barely explored switch. It adds rollout work, can suppress useful attacks, and does not guarantee improvement in the real simulator. Decision logs retain both the tree proposal and baseline value.
+The rollout policy completes a maneuver. While a physical blend is active it follows the target. Once off the reference, it keeps that line if another car occupies the reference corridor ahead or is too close behind for a merge. Rear clearance includes the 6.5 m body margin and the closing distance over the proposed blend plus reaction time. When the corridor is clear and the transition is feasible, it returns to the reference. This is a rollout/incumbent policy; a verified alternative may still abort an attack. It adds no execution hold timer.
+
+MCTS supplies up to three visited root alternatives, including its most visited alternative and the highest-valued other proposals. Each candidate means taking that first action and then following the maneuver policy. The incumbent follows the same policy from the current state. They are compared over three shared root particles, with identical future random draws. The comparison excludes tree exploration costs. Candidate actions can legitimately change other cars' reactions, but the underlying random disturbances are coupled.
+
+The chosen proposal must have positive mean advantage over the incumbent, with at least two completed comparison particles. Otherwise the incumbent continues. This replaces the old comparison between an exploratory tree average and a fixed reference rollout. The finite-horizon model and small sample panel do not guarantee improvement or safety in the real simulator.
+
+With a wall deadline, half the budget is reserved for tree search and the rest for paired evaluation. The clock is checked after complete comparison panels, so the deadline is soft. Frames and decision timings include this verification work. Lane-only overlap checks avoid reconstructing full positions/headings, current poses are reused within a transition step, and each panel computes its shared baseline only once. Fixed-budget replay traces are identical before and after these performance changes.
 
 Rewards are 0.04 per metre of progress, +2 per completed pass with 5 m clearance, -2 for losing that position, -500 for predicted contact, and `-(0.8 + 0.01 * lateral_change²)` for a line change. The discount time constant is 12 seconds. There are no cooperative yielding roles or clearance bonuses.
 
@@ -42,24 +48,21 @@ The first penalty runs exposed another estimation bug. Differencing projected st
 
 All 50 geometries passed three native laps individually. Their fastest flying laps range from 81.503 to 86.167 seconds, with at least 0.309 m pairwise RMS separation around the lap. Lines can share local sections.
 
-| Run | Flying laps, seconds | Finished | Contacts | Clean passes |
-| --- | --- | ---: | ---: | ---: |
-| Default 16 simulations, seed 19, penalty 30 | 95.609–97.624 | 2 | 0 | 1 corner |
-| Default 16 simulations, seed 7, penalty 30 | 95.607–96.172 | 2 | 0 | 0 |
-| 16 simulations, seed 19, penalty 0 | 84.001–84.003 | 2 | 0 | 0 |
-| Fixed reference, seed 19, penalty 30 | 95.607–95.615 | 2 | 0 | 0 |
-| 64 simulations, seed 19, penalty 30 | 95.615–96.638 | 2 | 0 | 0 |
-| 64 simulations, seed 7, penalty 30 | 95.607–96.458 | 2 | 0 | 0 |
+| Fixed-budget run | Finished | Contacts | Clean passes | Pass backs |
+| --- | ---: | ---: | ---: | ---: |
+| Seed 19 | 2 | 0 | 3 straight passes | 2 |
+| Seed 7 | 2 | 0 | 1 straight pass | 0 |
+| Seed 41 | 2 | 0 | 1 corner pass | 0 |
 
-Both default races completed six valid car-laps each without contact. In seed 19, car 2 passed car 1 at 133.242 seconds, with 5.12 m longitudinal clearance and 2.97 m lateral separation at the counted event. Tracking recovery was inactive around the pass. The former leader never passed back, despite remaining boost-eligible throughout the rest of the race while both cars were active. It returned to reference following and remained limited by traffic.
+All three seeds completed six valid car-laps each. In seed 19, car 2 passed at 80.35 s, car 1 passed back at 176.758 s, and car 2 retook the lead at 272.283 s. Tracking recovery was inactive around these passes. Before this change, the same seed and reward completed one pass and no pass backs. Seed 7's only pass came at 272.725 s, close to the finish. Seed 41 passed earlier but did not produce a counterattack, so consistent overtaking remains work.
 
-The same corner pass occurred at 133.25 seconds in a separate synchronized 4 ms run with a 64-simulation ceiling. Its worst frame was 11.72 ms; synchronized seed 7 had no passes and peaked at 12.12 ms. The fixed 16-simulation default peaked at 11.16 ms in seed 19 and 9.95 ms in seed 7, excluding rendering. It avoids wall-clock-dependent search cutoffs. Higher search counts did not improve these two seeds. This is a small inference-budget comparison, not evidence that 16 simulations are generally optimal.
+The overtaking bonus remains 2 and losing a position still costs 2. No larger reward was needed to obtain the seed-19 pass backs. The zero-position-reward control removes both the pass bonus and loss penalty. Both cars retired after contact at 272.017 s. That failure is retained separately and is not a valid clean-pass-rate comparison.
 
-At the same 16-simulation budget, removing the penalty produced roughly 84-second flying laps and no passes in seed 19. Fixed-reference driving with the penalty also had no passes. The handicap therefore creates a usable passing opportunity for the tested planner, but does not establish frequent overtaking. The separate zero-penalty 352 km/h qualifying controls still retain 81.514-second flying laps.
+The zero-penalty 352 km/h qualifying controls retain the saved fast profile. The racing profile still applies the requested 30 km/h handicap outside the boost window. Its slower race laps are intentional; transition costs also affect pace.
 
-Shared arrays occupy 4.02 MB. The full archive includes settings, frame timings, process RSS, sampled machine memory, storage use and failed early controls. Use `--budget-ms 4` for an optional soft deadline; it can overshoot by one tree simulation and reference rollout. Timings exclude rendering, and deadline runs depend on host scheduling.
+Shared arrays occupy 4.02 MB. In the final measurements, fixed-count frame p99/max were 12.79/26.02 ms for seed 19, 12.86/26.88 ms for seed 7, and 21.89/48.25 ms for seed 41. The synchronized 4 ms run completed cleanly with one pass, at 12.90/19.24 ms p99/max. Exact timings and resource measurements are in `results.json`, including earlier slow timing runs. Runtime varies with machine conditions, and fixed iteration counts do not guarantee a rendering frame rate. `--budget-ms 4` supplies an optional soft deadline. Rendering is excluded from all reported planner/frame timings.
 
-Watch the [pointwise-penalty report and corner-pass replay](http://darkmac:1516/cs238-mcts-penalty.html) or the [same-build zero-penalty control](http://darkmac:1516/cs238-mcts-penalty-control.html). The [previous caps-only report](http://darkmac:1516/cs238-mcts-500.html) remains a historical comparison.
+Watch the [passing and pass-back replay](http://darkmac:1516/cs238-mcts-passing.html). The [previous policy report](http://darkmac:1516/cs238-mcts-penalty.html) retains the earlier one-pass result.
 
 ## Run
 
@@ -73,12 +76,12 @@ make python-check
 
 Use an empty output directory. Cold runs generate and validate the line bank and calibrate native execution traces; subsequent runs reuse input-hashed caches. `--fixed` disables search for a control run. `--trajectories` permits 4–50 geometries. Iterations, horizon, reward, switch cost and opponent switch hazard support controlled experiments. Use fixed counts to compare seeds and a deadline to assess inference cost.
 
-Each run records configuration, race/trajectory CSVs, all 50 belief probabilities, pass events and decision diagnostics. Race telemetry includes raw profile and effective target speeds, collision/recovery limits, tracking error, blend fraction and control inputs. Decision telemetry includes tree proposals, baseline values, root values/visits and one-step forecast errors. Keep valid completed laps separate from valid completed stints.
+Each run records configuration, race/trajectory CSVs, all 50 belief probabilities, pass events and decision diagnostics. Race telemetry includes raw profile and effective target speeds, collision/recovery limits, tracking error, blend fraction and control inputs. Decision telemetry separates exploratory tree values from candidate-policy values, and records the incumbent value, number of completed comparison particles, proposals, visits and one-step forecast errors. `NativePlanner.compare` exposes seeded paired counterfactuals; `predict(..., follow_policy=True)` follows the maneuver policy after the first action. Keep valid completed laps separate from valid completed stints.
 
-Experiments run serially under the existing kernel memory guard, with no job swap and an early stop at 9.8 GB measured machine usage. The archived measurements include sampled machine memory and aggregate additional storage across both experiment worktrees, bounded by the user's 10 GB memory and 5 GB storage limits. Neither 16-car runtime nor rendering performance has been validated.
+Experiments run serially under the existing kernel memory guard, with no job swap and an early stop at 9.8 GB measured machine usage. The archived measurements include sampled machine memory and aggregate additional storage across both experiment worktrees, bounded by the user's 10 GB memory and 5 GB storage limits. Sampled machine memory peaked at 5.57 GB during this revision; additional experiment storage is about 4.02 GB. Neither 16-car runtime nor rendering performance has been validated.
 
 ## Remaining work
 
-Passing remains inconsistent, and the former leader does not yet mount a successful counterattack. The rollout policy returns to the reference whenever feasible, which may undervalue staying on a passing line long enough to finish an attack. Compare complete passing maneuvers against following the reference with matched hidden-state samples, and validate switch predictions against native steering/yaw transients. The model currently shares one set of fast fixed-line execution traces between speed modes. Slower cornering changes tracking, so mode-specific execution calibration is another important control. Preserve fast-profile qualifying pace and collision-free stints when evaluating passing frequency.
+Counterattacks now occur, but not in every seed. The model still shares fast execution traces between profiles, although slower cornering changes tracking. Opponent future line changes use a uniform hazard rather than the actual opponent planner. Mode-specific execution calibration, better opponent forecasts and more seeds are needed before claiming reliable close racing. The three-particle verification panel is a compute tradeoff, not a safety proof.
 
 This branch is stacked on PR #2, which supplies the existing simulator bridge, trajectory generation and qualifying controller. The new policy does not run the previous offline value iteration.
