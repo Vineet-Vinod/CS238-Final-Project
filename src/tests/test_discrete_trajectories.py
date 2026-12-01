@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, blend
+from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, blend, collision_risk, lookup
 from racing.algorithms.discrete_trajectories.bank import DISCOUNT_SECONDS, STRIDE, build_bank, solve
 from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import Belief, TrajectoryBank
 from racing.algorithms.discrete_trajectories.experiment import RunOptions, run
@@ -243,3 +243,99 @@ def test_fast_race_finishes_valid_laps_without_contact(tmp_path: Path) -> None:
     assert summary["failures"] == {}
     result = RaceResult.model_validate_json((tmp_path / "results.json").read_text())
     assert all(lap.seconds < 83 for racer in result.racers for lap in racer.laps[1:])
+
+
+def test_collision_risk_distinguishes_shared_and_clear_corridors() -> None:
+    longitudinal = np.zeros((1, 3))
+    times = np.array([[1.0, 2.0, 3.0]])
+    shared = collision_risk(longitudinal, np.zeros((8, 1, 3)), times, 0.1, 0)
+    clear = collision_risk(longitudinal, np.full((8, 1, 3), 3.0), times, 0.1, 0)
+    assert np.all(shared == 1)
+    assert np.all(clear == 0)
+
+
+def test_opponent_forecasts_start_at_observed_lateral_position(bank: TrajectoryBank) -> None:
+    driver = DiscreteDriver(bank, Options(), seed=7)
+    belief = Belief(np.full(100, 0.01), 1000, 80, 2.5)
+    predicted = driver.opponent_lanes(belief, np.array([1000.0]), 0)
+    assert np.allclose(predicted, belief.lane)
+
+
+def test_nominal_racing_line_motion_does_not_become_lane_change_velocity(
+    bank: TrajectoryBank, observation: Observation
+) -> None:
+    driver = DiscreteDriver(bank, Options(), seed=7)
+    driver.last_update = 1
+    probabilities = np.zeros(100)
+    probabilities[0] = 1
+    station = 1000.0
+    initial_lane = float(lookup(bank.offsets, np.array([0]), np.array([station]), bank.policy.lap_length)[0])
+    belief = Belief(probabilities, station, 40, initial_lane)
+    name = observation.opponents[0].name
+    driver.beliefs[name] = belief
+    station += 8
+    lane = float(lookup(bank.offsets, np.array([0]), np.array([station]), bank.policy.lap_length)[0])
+    car = replace(observation.ego, station=station, x=0, y=0)
+    opponent = replace(observation.opponents[0], state=replace(car, lane=lane, speed=40))
+    driver.update_beliefs(replace(observation, ego=car, opponents=(opponent,), time=1.2))
+    assert belief.lateral_speed == pytest.approx(0, abs=1e-10)
+
+
+def test_terminal_traffic_penalty_values_available_passing_corridor(bank: TrajectoryBank) -> None:
+    driver = DiscreteDriver(bank, Options(normal_speed_kmh=320, boost_speed_kmh=352), seed=7)
+    probabilities = np.zeros(100)
+    probabilities[0] = 1
+    stations = np.array([1000.0, 1000.0])
+    lanes = lookup(bank.offsets, np.array([0, 0]), stations, bank.policy.lap_length)
+    leader_lane = float(lookup(bank.offsets, np.array([0]), np.array([1050.0]), bank.policy.lap_length)[0])
+    driver.beliefs["leader"] = Belief(probabilities, 1050, 80, leader_lane)
+    lanes[1] += 4
+    penalty = driver.terminal_traffic_penalty(stations, lanes, np.full(2, 95.0), 0)
+    assert penalty[0] > 0
+    assert penalty[1] == 0
+    driver.options = Options(normal_speed_kmh=320, boost_speed_kmh=320)
+    assert np.all(driver.terminal_traffic_penalty(stations, lanes, np.full(2, 95.0), 0) == 0)
+
+
+@pytest.mark.parametrize("leader_speed", [0.0, 30.0, 80.0])
+@pytest.mark.parametrize("gap", [12.0, 40.0, 80.0])
+def test_boost_following_limit_reserves_reaction_and_stopping_distance(
+    bank: TrajectoryBank, leader_speed: float, gap: float
+) -> None:
+    driver = DiscreteDriver(bank, Options(normal_speed_kmh=320, boost_speed_kmh=352), seed=7)
+    probabilities = np.zeros(100)
+    probabilities[0] = 1
+    leader_lane = float(
+        lookup(bank.offsets, np.array([0]), np.array([1000 + gap]), bank.policy.lap_length)[0]
+    )
+    ego_lane = float(lookup(bank.offsets, np.array([0]), np.array([1000.0]), bank.policy.lap_length)[0])
+    belief = Belief(probabilities, 1000 + gap, leader_speed, leader_lane)
+    driver.beliefs["leader"] = belief
+    driver.boost_to = "leader"
+    allowed = float(driver.traffic_speed(np.array([1000.0]), np.array([ego_lane]), np.array([90.0]))[0])
+
+    def stopping_distance(speed: float) -> float:
+        samples = np.linspace(0, speed, 4097)
+        ratio = np.clip(
+            samples * 17 / driver.tuning["maxForwardSpeed"] / driver.tuning["brakeFullEffectSpeed"], 0, 1
+        )
+        fade = ratio**2 * (3 - 2 * ratio)
+        scale = (
+            driver.tuning["brakeLowSpeedScale"]
+            + (1 - driver.tuning["brakeLowSpeedScale"]) * fade ** driver.tuning["brakeSpeedCurveExponent"]
+        )
+        return float(np.trapezoid(samples / (driver.braking * scale), samples))
+
+    clearance = gap - 5.2 - 2 * np.sqrt(belief.variance)
+    assert stopping_distance(allowed) + allowed * 0.05 <= stopping_distance(leader_speed) + clearance + 0.01
+
+
+def test_drs_race_completes_a_clean_pass(tmp_path: Path) -> None:
+    summary = run(RunOptions(normal_speed_kmh=320, boost_speed_kmh=352, boost_distance=160, output=tmp_path))
+    assert summary["finished"] == 2
+    assert summary["all_stints_valid"] is True
+    passes = summary["clean_passes"]
+    assert isinstance(passes, int)
+    assert passes >= 1
+    assert summary["overlap_episodes"] == 0
+    assert summary["failures"] == {}

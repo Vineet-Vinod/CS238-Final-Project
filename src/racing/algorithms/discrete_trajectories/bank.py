@@ -90,7 +90,6 @@ def native_trajectories(
     left = np.array([node.left for node in policy.nodes], dtype=np.float64)
     right = np.array([node.right for node in policy.nodes], dtype=np.float64)
     samples = len(base)
-    angle = np.arange(samples) * 2 * math.pi / samples
     candidate = copy.deepcopy(policy)
     accepted = [base]
     minimum = math.inf
@@ -109,27 +108,30 @@ def native_trajectories(
         )
         curve = 2 * (first[:, 0] * second[:, 1] - first[:, 1] * second[:, 0]) / np.maximum(0.001, divisor)
         curve = np.abs(np.mean(np.stack([np.roll(curve, shift) for shift in range(-8, 9)]), axis=0))
-        envelope = 0.05 + 0.95 / (1 + (curve / 0.002) ** 2)
-        envelope = np.mean(np.stack([np.roll(envelope, shift) for shift in range(-4, 5)]), axis=0)
+        stations = np.arange(samples) * policy.lap_length / samples
         for attempt in range(1, 12001):
-            bias = 2 * radical_inverse(attempt, 2) - 1
-            phase = 2 * math.pi * radical_inverse(attempt, 3)
-            phase2 = 2 * math.pi * radical_inverse(attempt, 5)
-            phase3 = 2 * math.pi * radical_inverse(attempt, 7)
-            preferred = (
-                0.35 * bias
-                + 0.25 * np.sin(2 * angle + phase)
-                + 0.2 * np.sin(5 * angle + phase2)
-                + 0.2 * np.sin(11 * angle + phase3)
-            )
-            offset = np.clip(base + 3 * envelope * preferred, -right, left)
+            if attempt <= 8:
+                centre = policy.lap_length * (0.25, 0.75, 0.45, 0.90)[(attempt - 1) // 2]
+                width = 400.0
+                amplitude = 5.0 * (-1 if attempt % 2 else 1)
+            else:
+                centre = policy.lap_length * radical_inverse(attempt, 2)
+                width = 250 + 350 * radical_inverse(attempt, 3)
+                amplitude = (2 + 3 * radical_inverse(attempt, 5)) * (-1 if attempt % 2 else 1)
+            distance = (stations - centre + policy.lap_length / 2) % policy.lap_length - policy.lap_length / 2
+            offset = np.clip(base + amplitude * np.exp(-0.5 * (distance / width) ** 4), -right, left)
             separation = float(np.min(np.sqrt(np.mean((np.array(accepted) - offset) ** 2, axis=1))))
             if separation < 0.30:
                 continue
             for scale in (1.0, 0.98, 0.96, 0.94):
-                for node, original, value in zip(candidate.nodes, policy.nodes, offset, strict=True):
+                for node, original, value, curvature in zip(
+                    candidate.nodes, policy.nodes, offset, curve, strict=True
+                ):
                     node.offset = float(value)
-                    node.speed_scale = original.speed_scale * scale
+                    correction = min(1.0, float(curvature) / 0.001) * min(
+                        1.0, abs(float(value) - original.offset) / 0.5
+                    )
+                    node.speed_scale = original.speed_scale * (1 - (1 - scale) * correction)
                 result = simulator.reference_evaluate(serialize(candidate))
                 if result.valid and result.pushlap_seconds <= reference.pushlap_seconds * 1.10:
                     break

@@ -11,9 +11,18 @@ from typing import Self
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from racing.algorithms.discrete_trajectories import DiscreteDriver, Options, race_config
+from racing.algorithms.discrete_trajectories import (
+    ROLLOUT_STEPS,
+    DiscreteDriver,
+    Options,
+    lookup,
+    race_config,
+)
 from racing.algorithms.discrete_trajectories.bank import build_bank
-from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import PassEvent
+from racing.algorithms.discrete_trajectories.discrete_trajectories_dataclasses import (
+    PassEvent,
+    TrajectoryBank,
+)
 from racing.helpers.config import ROOT
 from racing.helpers.environment import DT, RaceEnvironment
 from racing.helpers.files import atomic_write
@@ -27,6 +36,7 @@ class RunOptions(BaseModel):
     racers: int = Field(default=2, ge=1, le=16)
     laps: int = Field(default=3, ge=1, le=10)
     start_line: int | None = Field(default=None, ge=0, le=255)
+    grid_lines: tuple[int, ...] | None = None
     seed: int = Field(default=7, ge=0, le=4294967279)
     seconds: float = Field(default=300, ge=1, le=600)
     output: Path
@@ -35,9 +45,10 @@ class RunOptions(BaseModel):
     synchronized: bool = False
     leader_scale: float = Field(default=1.0, ge=0.4, le=1)
     free_rollout: bool = False
+    cooperative: bool = True
     normal_speed_kmh: float = Field(default=400, ge=100, le=400)
     boost_speed_kmh: float = Field(default=400, ge=100, le=400)
-    boost_distance: float = Field(default=80, ge=10, le=160)
+    boost_distance: float = Field(default=160, ge=10, le=160)
     dropout: float = Field(default=0, ge=0, le=1)
     measurement_noise: float = Field(default=0, ge=0, le=1)
 
@@ -46,6 +57,13 @@ class RunOptions(BaseModel):
         self.output.resolve().relative_to(ROOT / "Build")
         if self.start_line is not None and self.start_line >= self.trajectories:
             raise ValueError("Start line must be in the trajectory bank")
+        if self.grid_lines is not None:
+            if self.start_line is not None:
+                raise ValueError("Choose grid lines or a shared start line")
+            if len(self.grid_lines) != self.racers or any(
+                line < 0 or line >= self.trajectories for line in self.grid_lines
+            ):
+                raise ValueError("Choose one valid trajectory per car")
         Options(normal_speed_kmh=self.normal_speed_kmh, boost_speed_kmh=self.boost_speed_kmh)
         return self
 
@@ -55,6 +73,7 @@ class Arguments(argparse.Namespace):
     racers: int
     laps: int
     start_line: int | None
+    grid_lines: list[int] | None
     seed: int
     seconds: float
     output: Path
@@ -63,11 +82,30 @@ class Arguments(argparse.Namespace):
     synchronized: bool
     leader_scale: float
     free_rollout: bool
+    cooperative: bool
     normal_speed_kmh: float
     boost_speed_kmh: float
     boost_distance: float
     dropout: float
     measurement_noise: float
+
+
+def choose_grid_lines(bank: TrajectoryBank, cars: int, fixed_line: int | None) -> list[int]:
+    if fixed_line is not None:
+        return [fixed_line] * cars
+    selected = [0]
+    for index in range(1, cars):
+        lanes = lookup(
+            bank.offsets,
+            np.arange(len(bank.offsets)),
+            np.full(len(bank.offsets), 0.01 - index * 7),
+            bank.policy.lap_length,
+        )
+        separation = np.min(np.abs(lanes[:, None] - lanes[selected]), axis=1)
+        score = separation - 0.01 * (bank.validated_laps - bank.validated_laps[0])
+        score[bank.validated_laps > bank.validated_laps[0] * 1.02] = -np.inf
+        selected.append(int(np.argmax(score)))
+    return selected
 
 
 def run(options: RunOptions) -> dict[str, object]:
@@ -78,6 +116,13 @@ def run(options: RunOptions) -> dict[str, object]:
     initial = race_config(
         options.trajectories, options.racers, options.seed, options.seconds, not options.fixed
     )
+    began = time.perf_counter()
+    bank = build_bank(initial.data / "silverstone.ffline", initial.data, options.trajectories, 0.01, 1200)
+    lines = (
+        list(options.grid_lines)
+        if options.grid_lines is not None
+        else choose_grid_lines(bank, options.racers, options.start_line)
+    )
     racers = tuple(
         racer.model_copy(
             update={
@@ -86,12 +131,11 @@ def run(options: RunOptions) -> dict[str, object]:
                     "synchronized": options.synchronized,
                     "leader_scale": options.leader_scale,
                     "traffic_rollout": not options.free_rollout,
+                    "cooperative": options.cooperative,
                     "normal_speed_kmh": options.normal_speed_kmh,
                     "boost_speed_kmh": options.boost_speed_kmh,
                     "boost_distance": options.boost_distance,
-                    "initial_line": options.start_line
-                    if options.start_line is not None
-                    else index * options.trajectories // options.racers,
+                    "initial_line": lines[index],
                     "dropout": options.dropout,
                     "measurement_noise": options.measurement_noise,
                 }
@@ -108,7 +152,6 @@ def run(options: RunOptions) -> dict[str, object]:
         }
     )
     atomic_write(output / "config.json", config.model_dump_json(indent=2) + "\n")
-    began = time.perf_counter()
     frames: list[float] = []
     passes = 0
     corner_passes = 0
@@ -118,13 +161,8 @@ def run(options: RunOptions) -> dict[str, object]:
     with ExitStack() as stack:
         environment = stack.enter_context(RaceEnvironment(config))
         setup = time.perf_counter() - began
-        bank = build_bank(config.data / "silverstone.ffline", config.data, options.trajectories, 0.01, 1200)
         for index, racer in enumerate(environment.racers):
-            line_id = (
-                options.start_line
-                if options.start_line is not None
-                else index * options.trajectories // options.racers
-            )
+            line_id = lines[index]
             station = 0.01 - index * 7
             coordinate = station % bank.policy.lap_length / bank.policy.lap_length * bank.offsets.shape[1]
             first = int(coordinate)
@@ -279,12 +317,14 @@ def run(options: RunOptions) -> dict[str, object]:
                 )
         decisions = 0
         switches = 0
+        space_events = 0
         maximum_decision = 0.0
         maximum_cpu_decision = 0.0
         for racer in environment.racers:
             if isinstance(racer.driver, DiscreteDriver):
                 decisions += racer.driver.stats.decisions
                 switches += racer.driver.stats.switches
+                space_events += racer.driver.stats.space_events
                 maximum_decision = max(maximum_decision, racer.driver.stats.maximum_seconds * 1000)
                 maximum_cpu_decision = max(
                     maximum_cpu_decision, racer.driver.stats.maximum_cpu_seconds * 1000
@@ -296,12 +336,15 @@ def run(options: RunOptions) -> dict[str, object]:
             "cars": options.racers,
             "laps": options.laps,
             "start_line": options.start_line,
+            "grid_lines": lines,
             "seed": options.seed,
             "seconds": environment.steps * DT,
             "planning": not options.fixed,
             "synchronized": options.synchronized,
             "leader_scale": options.leader_scale,
             "traffic_rollout": not options.free_rollout,
+            "cooperative": options.cooperative,
+            "rollout_seconds": ROLLOUT_STEPS * 0.25,
             "normal_speed_kmh": options.normal_speed_kmh,
             "boost_speed_kmh": options.boost_speed_kmh,
             "boost_distance_m": options.boost_distance,
@@ -367,6 +410,7 @@ def run(options: RunOptions) -> dict[str, object]:
             "decision_cpu_max_ms": maximum_cpu_decision,
             "decisions": decisions,
             "switches": switches,
+            "space_events": space_events,
             "clean_passes": passes,
             "first_pass_s": pass_events[0].time_seconds if pass_events else None,
             "all_laps_valid": all(
@@ -395,6 +439,7 @@ def main() -> int:
     parser.add_argument("--racers", type=int, default=2)
     parser.add_argument("--laps", type=int, default=3)
     parser.add_argument("--start-line", type=int)
+    parser.add_argument("--grid-lines", type=int, nargs="+")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--seconds", type=float, default=300)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -404,9 +449,10 @@ def main() -> int:
     parser.add_argument("--synchronized", action="store_true")
     parser.add_argument("--leader-scale", type=float, default=1.0)
     parser.add_argument("--free-rollout", action="store_true")
+    parser.add_argument("--no-cooperation", dest="cooperative", action="store_false")
     parser.add_argument("--normal-speed-kmh", type=float, default=400)
     parser.add_argument("--boost-speed-kmh", type=float, default=400)
-    parser.add_argument("--boost-distance", type=float, default=80)
+    parser.add_argument("--boost-distance", type=float, default=160)
     parser.add_argument("--dropout", type=float, default=0)
     parser.add_argument("--measurement-noise", type=float, default=0)
     args = parser.parse_args(namespace=Arguments())

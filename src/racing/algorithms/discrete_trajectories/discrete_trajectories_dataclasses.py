@@ -46,11 +46,24 @@ class Belief:
     age: float = 0.0
     lateral_speed: float = 0.0
 
+    def sample_lines(self) -> IntArray:
+        return np.minimum(
+            len(self.probabilities) - 1,
+            np.searchsorted(np.cumsum(self.probabilities), (np.arange(8) + 0.5) / 8),
+        ).astype(np.int64)
+
+
+@dataclass(frozen=True)
+class OpponentForecast:
+    stations: FloatArray
+    speeds: FloatArray
+
 
 @dataclass
 class DecisionStats:
     decisions: int = 0
     switches: int = 0
+    space_events: int = 0
     yields: int = 0
     yield_seconds: float = 0.0
     boosts: int = 0
