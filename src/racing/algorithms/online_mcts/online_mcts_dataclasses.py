@@ -1,0 +1,96 @@
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from racing.helpers.racing_dataclasses import Policy
+
+FloatArray = NDArray[np.float64]
+IntArray = NDArray[np.int64]
+
+
+@dataclass(frozen=True)
+class Bank:
+    policy: Policy
+    positions: FloatArray
+    offsets: FloatArray
+    speeds: FloatArray
+    profiles: FloatArray
+    curvature: FloatArray
+    centre: FloatArray
+    segments: FloatArray
+    tuning: dict[str, float | list[float]]
+    validated_laps: FloatArray
+    minimum_separation: float
+    model_positions: FloatArray
+    model_offsets: FloatArray
+    model_speeds: FloatArray
+    station_factors: FloatArray
+    tracking_errors: FloatArray
+
+    def sample(self, line: int, station: float) -> tuple[float, float, float]:
+        coordinate = station % self.policy.lap_length * self.offsets.shape[1] / self.policy.lap_length
+        first = int(coordinate)
+        second = (first + 1) % self.offsets.shape[1]
+        weight = coordinate - first
+        point = self.positions[line, first] * (1 - weight) + self.positions[line, second] * weight
+        speed = self.speeds[line, first] * (1 - weight) + self.speeds[line, second] * weight
+        return float(point[0]), float(point[1]), float(speed)
+
+    def lane(self, line: int, station: float) -> float:
+        coordinate = station % self.policy.lap_length * self.offsets.shape[1] / self.policy.lap_length
+        first = int(coordinate)
+        weight = coordinate - first
+        return float(
+            self.offsets[line, first] * (1 - weight)
+            + self.offsets[line, (first + 1) % self.offsets.shape[1]] * weight
+        )
+
+    def project(self, x: float, y: float) -> tuple[float, float]:
+        displacement = np.array([x, y]) - self.centre
+        lengths_squared = np.sum(self.segments**2, axis=1)
+        fractions = np.clip(np.sum(displacement * self.segments, axis=1) / lengths_squared, 0, 1)
+        residual = displacement - self.segments * fractions[:, None]
+        index = int(np.argmin(np.sum(residual**2, axis=1)))
+        station = (index + float(fractions[index])) * self.policy.lap_length / len(self.centre)
+        tangent = self.segments[index] / np.sqrt(lengths_squared[index])
+        lane = -residual[index, 0] * tangent[1] + residual[index, 1] * tangent[0]
+        return station, float(lane)
+
+
+@dataclass
+class OpponentBelief:
+    probabilities: FloatArray
+    station: float
+    speed: float
+    lane: float
+    lateral_speed: float
+    observed_at: float
+    x: float
+    y: float
+
+
+@dataclass(frozen=True)
+class Decision:
+    action: int
+    iterations: int
+    nodes: int
+    depth: int
+    seconds: float
+    values: FloatArray
+    visits: IntArray
+    legal: IntArray
+    eligible: bool
+
+
+@dataclass
+class Statistics:
+    decisions: int = 0
+    iterations: int = 0
+    switches: int = 0
+    boost_decisions: int = 0
+    shield_seconds: float = 0.0
+    recovery_seconds: float = 0.0
+    maximum_seconds: float = 0.0
+    maximum_nodes: int = 0
+    maximum_depth: int = 0

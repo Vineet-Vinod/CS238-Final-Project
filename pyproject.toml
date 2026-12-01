@@ -37,6 +37,7 @@ cache-dir = "Build/python/ruff"
 line-length = 110
 
 [tool.taskipy.tasks]
+mcts = "python -m racing.algorithms.online_mcts.experiment"
 discrete = "python -m racing.algorithms.discrete_trajectories.experiment"
 discrete-report = "python -m racing.algorithms.discrete_trajectories.report"
 check = "mypy src && ruff check src && pytest -q src/tests"

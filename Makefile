@@ -32,7 +32,7 @@ Binaries/libphysics.so: Build/racing/physics/python_bridge.o $(OBJECTS)
 run-ai: race-live
 python-setup:
 	bash tools/unreal.sh python-env sync --frozen
-python-check: ai-build
+python-check: ai-build mcts-build
 	bash tools/unreal.sh native uv run --no-sync task check
 ai-build: python-setup
 	bash tools/unreal.sh native $(MAKE) -j1 Binaries/libphysics.so
@@ -48,6 +48,15 @@ race-live: ai-build
 	bash tools/unreal.sh race uv run --no-sync task race --mode live $(ARGS)
 
 .PHONY: discrete-race discrete-live discrete-sweep
+
+.PHONY: mcts-build mcts-race
+mcts-build: Binaries/libmcts.so
+Binaries/libmcts.so: src/racing/algorithms/online_mcts/planner.cpp src/racing/algorithms/online_mcts/planner.hpp
+	mkdir -p Binaries
+	$(CXX) $(CXXFLAGS) -O3 -Werror -shared $< -o $@
+mcts-race: ai-build mcts-build
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race uv run --no-sync task mcts $(ARGS)
+
 discrete-race: discrete-storage ai-build
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh native uv run --no-sync task discrete $(ARGS)
 discrete-live: discrete-storage ai-build
