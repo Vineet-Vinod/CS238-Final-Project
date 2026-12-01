@@ -113,7 +113,8 @@ double Planner::Profile(const Car &car, double station) const {
                                         Sample(node_scales_, 0, station));
         }
     }
-    return std::min(speed, settings_[NormalCap + car.mode]);
+    double target = std::min(speed, settings_[NormalCap + car.mode]);
+    return car.mode == 0 ? std::max(0.0, target - settings_[NormalSpeedPenalty]) : target;
 }
 double Planner::Braking(double speed) const {
     double ratio = std::clamp(speed / settings_[ReferenceSpeed] / settings_[BrakeFullSpeed], 0.0, 1.0);
@@ -149,6 +150,14 @@ double Planner::TrafficLimit(const State &state, int index) const {
         }
         const auto &other = state.cars[i];
         double gap = Signed(other.station, ego.station, settings_[LapLength]);
+        if (std::abs(gap) < 40) {
+            auto own = Position(ego, ego.station, state.elapsed);
+            auto ahead = Position(other, other.station, state.elapsed);
+            double dx = ahead.x - own.x, dy = ahead.y - own.y;
+            if (dx * dx + dy * dy < 900) {
+                gap = dx * std::cos(own.heading) + dy * std::sin(own.heading);
+            }
+        }
         if (gap <= 0 || gap >= 120) {
             continue;
         }
@@ -174,7 +183,7 @@ bool Planner::Eligible(const State &state, int index) const {
             continue;
         }
         double gap = Signed(state.cars[i].station, ego.station, settings_[LapLength]);
-        if (gap > 0 && gap < settings_[BoostDistance]) {
+        if (gap > 0 && gap <= settings_[BoostDistance]) {
             return true;
         }
     }
@@ -299,12 +308,9 @@ double Planner::Advance(State &state, int action, bool uncertain) const {
         return 0;
     }
     auto &ego = state.cars[0];
-    int target = action % lines_, mode = action / lines_;
-    if (mode > 1 || target < 0 || !Feasible(state, target)) {
+    int target = action % lines_, mode = Eligible(state, 0) ? 1 : 0;
+    if (target < 0 || !Feasible(state, target)) {
         target = ego.target;
-    }
-    if (mode == 1 && !Eligible(state, 0)) {
-        mode = 0;
     }
     double reward = 0;
     if (target != ego.target) {
@@ -397,17 +403,17 @@ std::vector<int> Planner::Actions(const State &state) {
         if (line != car.target && line != 0 && Equivalent(line, car.target, state)) {
             continue;
         }
-        for (int mode = 0; mode <= static_cast<int>(boost); ++mode) {
-            double speed = 0;
-            for (int step = 0; step < 3; ++step) {
-                speed +=
-                    std::min(Sample(speeds_, line, car.station + step * 80), settings_[NormalCap + mode]);
-            }
-            double change =
-                std::abs(Sample(offsets_, line, car.station) - Sample(offsets_, car.target, car.station));
-            ranked.emplace_back(speed / 3 - 0.2 * change - 0.15 * (native_laps_[line] - native_laps_[0]),
-                                line + lines_ * mode);
+        int mode = static_cast<int>(boost);
+        double speed = 0;
+        for (int step = 0; step < 3; ++step) {
+            double target =
+                std::min(Sample(speeds_, line, car.station + step * 80), settings_[NormalCap + mode]);
+            speed += mode == 0 ? std::max(0.0, target - settings_[NormalSpeedPenalty]) : target;
         }
+        double change =
+            std::abs(Sample(offsets_, line, car.station) - Sample(offsets_, car.target, car.station));
+        ranked.emplace_back(speed / 3 - 0.2 * change - 0.15 * (native_laps_[line] - native_laps_[0]),
+                            line + lines_ * mode);
     }
     std::sort(ranked.begin(), ranked.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
     std::vector<int> result;
@@ -581,7 +587,7 @@ thread_local std::string error;
 }
 extern "C" {
 int mcts_abi_version() {
-    return 3;
+    return 5;
 }
 void *mcts_create(const double *settings, const double *paths, const double *target_speeds,
                   const double *positions, const double *offsets, const double *speeds, const double *factors,

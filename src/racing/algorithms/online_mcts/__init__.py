@@ -110,13 +110,16 @@ class MCTSDriver(RacingLineDriver):
                     station % self.policy.lap_length * len(self.policy.nodes) / self.policy.lap_length
                 )
                 speed = min(speed, math.sqrt(grip / denominator) * self.policy.nodes[index].speed_scale)
-        return x, y, min(speed, self.speed_cap, self.traffic_limit)
+        target = min(speed, self.speed_cap)
+        if self.mode == 0:
+            target = max(0, target - self.options.normal_speed_penalty_kmh / 3.6)
+        return x, y, min(target, self.traffic_limit)
 
     def eligible(self, observation: Observation) -> bool:
         for opponent in observation.opponents:
             station, _ = self.bank.project(opponent.state.x, opponent.state.y)
             gap = signed_distance(station, observation.ego.station, self.policy.lap_length)
-            if 0 < gap < self.options.boost_distance_m:
+            if 0 < gap <= self.options.boost_distance_m:
                 return True
         return False
 
@@ -221,6 +224,9 @@ class MCTSDriver(RacingLineDriver):
                 continue
             station, lane = self.bank.project(opponent.state.x, opponent.state.y)
             gap = signed_distance(station, car.station, self.policy.lap_length)
+            dx, dy = opponent.state.x - car.x, opponent.state.y - car.y
+            if dx * dx + dy * dy < 900:
+                gap = dx * math.cos(car.heading) + dy * math.sin(car.heading)
             if not 0 < gap < 120:
                 continue
             coordinates = (
@@ -244,12 +250,12 @@ class MCTSDriver(RacingLineDriver):
             converging = lateral * future <= 0 or min(abs(lateral), abs(future)) < 2.9
             if blocking < 0.18 and not converging:
                 continue
-            clearance = max(0, gap - 5.8)
+            clearance = max(0, gap - 6.5)
             stopping = float(np.interp(belief.speed, self.braking_speeds, self.braking_distances))
             safe = float(
                 np.interp(
                     clearance + stopping,
-                    self.braking_distances + 0.08 * self.braking_speeds,
+                    self.braking_distances + 0.2 * self.braking_speeds,
                     self.braking_speeds,
                 )
             )
@@ -271,6 +277,8 @@ class MCTSDriver(RacingLineDriver):
                 self.bank.sample(self.target, car.station)[2],
                 self.speed_cap,
             )
+            if self.mode == 0:
+                reference_speed = max(0, reference_speed - self.options.normal_speed_penalty_kmh / 3.6)
             limit = min(limit, max(10, reference_speed - 6 * excess))
             self.stats.recovery_seconds += observation.dt
         return limit
@@ -291,8 +299,7 @@ class MCTSDriver(RacingLineDriver):
                 update_beliefs(self.bank, self.beliefs, observation)
                 self.mode = int(self.eligible(observation))
             self.next_decision = observation.time + self.options.decision_seconds
-        if self.mode and not self.eligible(observation):
-            self.mode = 0
+        self.mode = int(self.eligible(observation))
         desired_cap = self.options.boost_speed_kmh if self.mode else self.options.normal_speed_kmh
         self.speed_cap = desired_cap / 3.6
         self.traffic_limit = self.following_speed(observation)

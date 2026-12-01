@@ -322,6 +322,7 @@ def run(options: RunOptions) -> dict[str, object]:
             "loss_penalty": options.planner.loss_penalty,
             "normal_speed_kmh": options.planner.normal_speed_kmh,
             "boost_speed_kmh": options.planner.boost_speed_kmh,
+            "normal_speed_penalty_kmh": options.planner.normal_speed_penalty_kmh,
             "boost_distance_m": options.planner.boost_distance_m,
             "observations": "All active opponents' x/y positions only; speed and lane estimated from position history",
             "seconds": result.simulated_seconds,
@@ -395,7 +396,7 @@ def main() -> int:
     parser.add_argument("--grid-lines", type=int, nargs="+")
     parser.add_argument("--trajectories", type=int, default=50)
     parser.add_argument("--horizon", type=float, default=6)
-    parser.add_argument("--iterations", type=int, default=64)
+    parser.add_argument("--iterations", type=int, default=16)
     parser.add_argument("--budget-ms", type=float, default=0)
     parser.add_argument("--pass-reward", type=float, default=2)
     parser.add_argument("--opponent-switch-rate", type=float, default=0.15)
@@ -404,6 +405,7 @@ def main() -> int:
     parser.add_argument("--normal-speed-kmh", type=float, default=320)
     parser.add_argument("--boost-speed-kmh", type=float, default=352)
     parser.add_argument("--boost-distance-m", type=float, default=500)
+    parser.add_argument("--normal-speed-penalty-kmh", type=float, default=30)
     parser.add_argument("--fixed", action="store_true")
     parser.add_argument("--synchronized", action="store_true")
     parser.add_argument(
@@ -424,6 +426,7 @@ def main() -> int:
         "normal_speed_kmh": args.pop("normal_speed_kmh"),
         "boost_speed_kmh": args.pop("boost_speed_kmh"),
         "boost_distance_m": args.pop("boost_distance_m"),
+        "normal_speed_penalty_kmh": args.pop("normal_speed_penalty_kmh"),
         "planning": not args.pop("fixed"),
         "synchronized": args.pop("synchronized"),
     }

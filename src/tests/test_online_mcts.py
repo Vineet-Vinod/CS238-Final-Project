@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from racing.algorithms.online_mcts import MCTSDriver
 from racing.algorithms.online_mcts.bank import build_bank
+from racing.algorithms.online_mcts.belief import update_beliefs
 from racing.algorithms.online_mcts.experiment import RunOptions, run
 from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, FloatArray, OpponentBelief
 from racing.algorithms.online_mcts.options import Options
@@ -58,7 +59,9 @@ def scene(bank: Bank, speed: float = 90, gap: float | None = None) -> FloatArray
 def test_fifty_geometries_have_two_speed_modes_and_native_validation(mcts_bank: Bank) -> None:
     assert mcts_bank.positions.shape == (50, 768, 2)
     assert mcts_bank.profiles.shape == (2, 50, 768)
-    assert np.all(mcts_bank.profiles[0] <= 320 / 3.6)
+    assert np.allclose(
+        mcts_bank.profiles[0], np.maximum(0, np.minimum(mcts_bank.speeds, 320 / 3.6) - 30 / 3.6)
+    )
     assert np.all(mcts_bank.profiles[1] <= 352 / 3.6)
     assert mcts_bank.minimum_separation >= 0.30
     assert np.all(mcts_bank.validated_laps <= mcts_bank.validated_laps[0] * 1.1)
@@ -66,6 +69,30 @@ def test_fifty_geometries_have_two_speed_modes_and_native_validation(mcts_bank: 
     assert np.all(np.isfinite(mcts_bank.model_speeds))
     with pytest.raises(ValueError):
         mcts_bank.model_offsets[0, 0] = 0
+
+
+def test_normal_profiles_lose_30_kmh_everywhere_and_boost_profiles_are_unchanged(mcts_bank: Bank) -> None:
+    normal = MCTSDriver(mcts_bank, Options(), 7)
+    boosted = MCTSDriver(mcts_bank, Options(), 7)
+    boosted.mode = 1
+    boosted.speed_cap = 352 / 3.6
+    for station in np.linspace(0, mcts_bank.policy.lap_length, 128, endpoint=False):
+        raw = mcts_bank.sample(0, float(station))[2]
+        assert normal.sample(float(station))[2] == pytest.approx(max(0, min(raw, 320 / 3.6) - 30 / 3.6))
+        assert boosted.sample(float(station))[2] == pytest.approx(min(raw, 352 / 3.6))
+    without_penalty = NativePlanner(mcts_bank, Options(normal_speed_penalty_kmh=0))
+    with_penalty = NativePlanner(mcts_bank, Options())
+    state = scene(mcts_bank, speed=80)
+    intents = np.zeros(1, dtype=np.int64)
+    assert (
+        with_penalty.predict(state, intents, 0, steps=10)[1]
+        < without_penalty.predict(state, intents, 0, steps=10)[1]
+    )
+    following = scene(mcts_bank, speed=80, gap=300)
+    intents = np.zeros(2, dtype=np.int64)
+    assert with_penalty.predict(following, intents, 50, steps=10)[1] == pytest.approx(
+        without_penalty.predict(following, intents, 50, steps=10)[1]
+    )
 
 
 def test_policy_does_not_read_opponents_hidden_kinematics(
@@ -91,6 +118,24 @@ def test_policy_does_not_read_opponents_hidden_kinematics(
     assert belief.station == other_belief.station and belief.speed == other_belief.speed
 
 
+def test_opponent_speed_uses_physical_displacement_at_a_corner(
+    mcts_bank: Bank, positions_observation: Observation
+) -> None:
+    beliefs: dict[str, OpponentBelief] = {}
+    opponent = positions_observation.opponents[0]
+    points = [(-72.78713091681985, -275.51525160845586), (-71.48793658088235, -278.58967141544116)]
+    dt = 2 / 15
+    for index, (x, y) in enumerate(points):
+        observation = replace(
+            positions_observation,
+            time=index * dt,
+            opponents=(replace(opponent, state=replace(opponent.state, x=x, y=y)),),
+        )
+        update_beliefs(mcts_bank, beliefs, observation)
+    physical_speed = math.dist(points[0], points[1]) / dt
+    assert 0 < beliefs[opponent.name].speed <= physical_speed
+
+
 def test_decisions_run_at_ten_hertz(mcts_bank: Bank, positions_observation: Observation) -> None:
     driver = MCTSDriver(
         mcts_bank, Options(iterations=4, horizon_seconds=1, budget_ms=0, synchronized=True), 7
@@ -106,7 +151,7 @@ def test_boost_actions_require_a_car_ahead_within_500_metres(mcts_bank: Bank, sp
     planner = NativePlanner(mcts_bank, Options(iterations=32, budget_ms=0, horizon_seconds=2))
     probabilities = np.zeros((1, 50))
     probabilities[0, 0] = 1
-    far = scene(mcts_bank, speed=speed, gap=500)
+    far = scene(mcts_bank, speed=speed, gap=501)
     decision = planner.search(far, probabilities, seed=7)
     assert not decision.eligible
     assert np.sum(decision.legal[50:]) == 0
@@ -115,13 +160,14 @@ def test_boost_actions_require_a_car_ahead_within_500_metres(mcts_bank: Bank, sp
         planner.predict(far, np.zeros(2, dtype=np.int64), 50),
         planner.predict(far, np.zeros(2, dtype=np.int64), 0),
     )
-    close = scene(mcts_bank, speed=speed, gap=499)
+    close = scene(mcts_bank, speed=speed, gap=500)
     decision = planner.search(close, probabilities, seed=7)
     assert decision.eligible
     assert decision.legal[50] == 1
+    assert np.sum(decision.legal[:50]) == 0
 
 
-@pytest.mark.parametrize("gap, expected", [(499, True), (500, False), (501, False), (-10, False)])
+@pytest.mark.parametrize("gap, expected", [(499, True), (500, True), (501, False), (-10, False)])
 def test_executor_boost_eligibility_depends_only_on_distance(
     mcts_bank: Bank, positions_observation: Observation, gap: int, expected: bool
 ) -> None:
@@ -134,6 +180,24 @@ def test_executor_boost_eligibility_depends_only_on_distance(
             ego=replace(positions_observation.ego, station=station - gap, speed=speed),
         )
         assert driver.eligible(observation) is expected
+
+
+def test_profile_switches_with_eligibility_between_planning_decisions(
+    mcts_bank: Bank, positions_observation: Observation
+) -> None:
+    driver = MCTSDriver(mcts_bank, Options(), 7)
+    driver.next_decision = 10
+    opponent = positions_observation.opponents[0]
+    station, _ = mcts_bank.project(opponent.state.x, opponent.state.y)
+    observation = replace(
+        positions_observation, ego=replace(positions_observation.ego, station=station - 500)
+    )
+    driver.act(observation)
+    assert driver.mode == 1
+    assert driver.speed_cap == 352 / 3.6
+    driver.act(replace(observation, opponents=()))
+    assert driver.mode == 0
+    assert driver.speed_cap == 320 / 3.6
 
 
 def test_recovery_does_not_ratchet_speed_down_below_the_line_target(
@@ -161,7 +225,7 @@ def test_recovery_does_not_ratchet_speed_down_below_the_line_target(
     assert prediction[1] > state[0, 1]
 
 
-def test_collision_shield_accounts_for_observed_lateral_convergence(
+def test_collision_shield_uses_geometry_and_observed_lateral_convergence(
     mcts_bank: Bank, positions_observation: Observation
 ) -> None:
     driver = MCTSDriver(mcts_bank, Options(), 7)
@@ -201,6 +265,9 @@ def test_collision_shield_accounts_for_observed_lateral_convergence(
     driver.beliefs[opponent.name] = belief
     driver.following_speed(observation)
     assert driver.collision_limit < ego.speed
+    physical_limit = driver.collision_limit
+    driver.following_speed(replace(observation, ego=replace(ego, station=station + 40)))
+    assert driver.collision_limit == physical_limit
 
 
 def test_mcts_keeps_the_fast_baseline_and_builds_observation_children(mcts_bank: Bank) -> None:
@@ -242,7 +309,14 @@ def test_pass_reward_is_paid_once_for_a_completed_order_reversal(mcts_bank: Bank
 
 
 @pytest.mark.parametrize(
-    "parameters", [{"initial_line": 50}, {"trajectories": 51}, {"boost_speed_kmh": 300}, {"iterations": 0}]
+    "parameters",
+    [
+        {"initial_line": 50},
+        {"trajectories": 51},
+        {"boost_speed_kmh": 300},
+        {"iterations": 0},
+        {"normal_speed_penalty_kmh": -1},
+    ],
 )
 def test_invalid_planner_options_are_rejected(parameters: dict[str, int]) -> None:
     with pytest.raises(ValidationError):
@@ -255,7 +329,9 @@ def test_reference_retains_native_pace(tmp_path: Path, planning: bool) -> None:
         RunOptions(
             cars=1,
             output=tmp_path,
-            planner=Options(planning=planning, normal_speed_kmh=352, boost_speed_kmh=352),
+            planner=Options(
+                planning=planning, normal_speed_kmh=352, boost_speed_kmh=352, normal_speed_penalty_kmh=0
+            ),
         )
     )
     assert summary["all_stints_valid"] is True

@@ -13,7 +13,7 @@ class Options(BaseModel):
     initial_line: int = Field(default=0, ge=0, le=49)
     decision_seconds: float = Field(default=0.1, ge=0.05, le=0.5)
     horizon_seconds: float = Field(default=6, ge=1, le=12)
-    iterations: int = Field(default=64, ge=4, le=2048)
+    iterations: int = Field(default=16, ge=4, le=2048)
     budget_ms: float = Field(default=0, ge=0, le=20)
     opponent_switch_rate: float = Field(default=0.15, ge=0, le=2)
     exploration: float = Field(default=3, gt=0, le=100)
@@ -23,6 +23,7 @@ class Options(BaseModel):
     switch_cost: float = Field(default=0.8, ge=0, le=2)
     normal_speed_kmh: float = Field(default=320, ge=100, le=400)
     boost_speed_kmh: float = Field(default=352, ge=100, le=400)
+    normal_speed_penalty_kmh: float = Field(default=30, ge=0, le=100)
     boost_distance_m: float = Field(default=500, gt=0, le=2000)
     planning: bool = True
     synchronized: bool = False

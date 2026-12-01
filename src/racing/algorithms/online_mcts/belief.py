@@ -30,8 +30,7 @@ def update_beliefs(
             dt = observation.time - belief.observed_at
             if dt <= 1e-6:
                 continue
-            movement = signed_distance(station, belief.station, bank.policy.lap_length)
-            measured_speed = max(0.0, min(120.0, movement / dt))
+            measured_speed = min(120.0, math.hypot(x - belief.x, y - belief.y) / dt)
             coordinate = (belief.station % bank.policy.lap_length) * samples / bank.policy.lap_length
             prior_index = int(coordinate)
             prior_weight = coordinate - prior_index

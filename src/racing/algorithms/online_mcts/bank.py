@@ -130,6 +130,7 @@ def build_bank(line: Path, data: Path, count: int = 50) -> Bank:
     centre = np.array([(node.x, node.y) for node in policy.nodes])
     segments = np.roll(centre, -1, axis=0) - centre
     profiles = np.minimum(speeds[None, :, :], np.array([320, 352])[:, None, None] / 3.6)
+    profiles[0] = np.maximum(0, profiles[0] - 30 / 3.6)
     for array in (
         offsets,
         positions,
