@@ -45,7 +45,7 @@ class NativePlanner:
                 bank.policy.controller.speed_gain,
                 options.normal_speed_kmh / 3.6,
                 options.boost_speed_kmh / 3.6,
-                options.boost_headway_s,
+                options.boost_distance_m,
                 options.opponent_switch_rate,
                 1,
                 0.04,
@@ -62,7 +62,7 @@ class NativePlanner:
         try:
             self._library.mcts_abi_version.argtypes = []
             self._library.mcts_abi_version.restype = ctypes.c_int
-            if self._library.mcts_abi_version() != 1:
+            if self._library.mcts_abi_version() != 3:
                 raise RuntimeError("Incompatible MCTS library; run make mcts-build")
         except AttributeError as error:
             raise RuntimeError("MCTS library is stale; run make mcts-build") from error
@@ -135,7 +135,7 @@ class NativePlanner:
         state = np.ascontiguousarray(state)
         probabilities = np.ascontiguousarray(probabilities)
         actions = len(self.bank.offsets) * 2
-        output = np.zeros(6 + actions * 3)
+        output = np.zeros(8 + actions * 3)
         pointer = ctypes.POINTER(ctypes.c_double)
         if not self._library.mcts_search(
             self._handle,
@@ -154,8 +154,10 @@ class NativePlanner:
             float(output[3]),
             output[6 : 6 + actions].copy(),
             output[6 + actions : 6 + actions * 2].astype(np.int64),
-            output[6 + actions * 2 :].astype(np.int64),
+            output[6 + actions * 2 : 6 + actions * 3].astype(np.int64),
             bool(output[4]),
+            float(output[6 + actions * 3]),
+            int(output[7 + actions * 3]),
         )
 
     def predict(self, state: FloatArray, intents: IntArray, action: int, steps: int = 1) -> FloatArray:

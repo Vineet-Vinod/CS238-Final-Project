@@ -23,7 +23,7 @@ class Options(BaseModel):
     switch_cost: float = Field(default=0.8, ge=0, le=2)
     normal_speed_kmh: float = Field(default=320, ge=100, le=400)
     boost_speed_kmh: float = Field(default=352, ge=100, le=400)
-    boost_headway_s: float = Field(default=2, gt=0, le=5)
+    boost_distance_m: float = Field(default=500, gt=0, le=2000)
     planning: bool = True
     synchronized: bool = False
 

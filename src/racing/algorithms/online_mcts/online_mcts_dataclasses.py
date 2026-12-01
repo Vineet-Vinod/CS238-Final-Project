@@ -68,6 +68,8 @@ class OpponentBelief:
     observed_at: float
     x: float
     y: float
+    vx: float = 0
+    vy: float = 0
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,8 @@ class Decision:
     visits: IntArray
     legal: IntArray
     eligible: bool
+    baseline_value: float
+    tree_action: int
 
 
 @dataclass

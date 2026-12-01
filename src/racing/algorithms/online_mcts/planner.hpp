@@ -31,7 +31,7 @@ enum Setting {
     SpeedGain = 21,
     NormalCap = 22,
     BoostCap = 23,
-    BoostHeadway = 24,
+    BoostDistance = 24,
     OpponentSwitchRate = 25,
     Reserved = 26,
     ProgressReward = 27,

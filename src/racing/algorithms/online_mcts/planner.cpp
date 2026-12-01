@@ -142,7 +142,7 @@ double Planner::SafeSpeed(double available, double reaction) const {
 }
 double Planner::TrafficLimit(const State &state, int index) const {
     const auto &ego = state.cars[index];
-    double lane = Position(ego, ego.station, state.elapsed).lane, limit = 200;
+    double limit = 200;
     for (int i = 0; i < state.count; ++i) {
         if (i == index) {
             continue;
@@ -152,7 +152,14 @@ double Planner::TrafficLimit(const State &state, int index) const {
         if (gap <= 0 || gap >= 120) {
             continue;
         }
-        if (std::abs(lane - Position(other, ego.station, state.elapsed).lane) >= 2.9) {
+        bool blocking = false;
+        for (double ahead : {0.0, 0.5, 1.0}) {
+            double at = ego.station + ego.speed * ahead;
+            double own_lane = Position(ego, at, state.elapsed + ahead).lane;
+            double other_lane = Position(other, at, state.elapsed + ahead).lane;
+            blocking = blocking || std::abs(own_lane - other_lane) < 2.9;
+        }
+        if (!blocking) {
             continue;
         }
         double clearance = std::max(0.0, gap - settings_[BodyMargin]);
@@ -167,7 +174,7 @@ bool Planner::Eligible(const State &state, int index) const {
             continue;
         }
         double gap = Signed(state.cars[i].station, ego.station, settings_[LapLength]);
-        if (gap > 0 && gap / std::max(5.0, ego.speed) < settings_[BoostHeadway]) {
+        if (gap > 0 && gap < settings_[BoostDistance]) {
             return true;
         }
     }
@@ -196,14 +203,22 @@ bool Planner::CanChange(const State &state, int index) const {
 }
 bool Planner::LateralFeasible(const State &state, int line, int index) const {
     const auto &ego = state.cars[index];
-    double change = std::abs(Sample(offsets_, line, ego.station) - Sample(offsets_, ego.source, ego.station));
-    double duration = std::max(60.0, ego.speed * 2) / std::max(8.0, ego.speed);
-    double available =
-        settings_[LateralGrip] * (1 + settings_[Downforce] * ego.speed * ego.speed /
-                                          (settings_[ReferenceSpeed] * settings_[ReferenceSpeed]));
-    return ego.speed * ego.speed * Sample(curvature_, ego.source, ego.station) +
-               5.77 * change / (duration * duration) <=
-           available * 0.92;
+    double length = std::max(60.0, ego.speed * 2);
+    double duration = length / std::max(8.0, ego.speed);
+    for (double fraction : {0.0, 0.5, 1.0}) {
+        double at = ego.station + length * fraction;
+        double change = std::abs(Sample(offsets_, line, at) - Sample(offsets_, ego.source, at));
+        double speed =
+            std::min({ego.speed, Sample(target_speeds_, ego.source, at), Sample(target_speeds_, line, at)});
+        double available =
+            settings_[LateralGrip] * (1 + settings_[Downforce] * speed * speed /
+                                              (settings_[ReferenceSpeed] * settings_[ReferenceSpeed]));
+        double curve = std::max(Sample(curvature_, ego.source, at), Sample(curvature_, line, at));
+        if (speed * speed * curve + 5.77 * change / (duration * duration) > available * 0.92) {
+            return false;
+        }
+    }
+    return true;
 }
 bool Planner::Feasible(const State &state, int line, int index) const {
     if (line == state.cars[index].target) {
@@ -329,7 +344,7 @@ double Planner::Advance(State &state, int action, bool uncertain) const {
                                     Sample(tracking_errors_, car.target, car.station));
         double excess = std::hypot(actual.x - desired.x, actual.y - desired.y) - allowance - 0.3;
         if (excess > 0) {
-            limit = std::min(limit, std::max(10.0, car.speed - 2 * excess));
+            limit = std::min(limit, std::max(10.0, Profile(car, car.station) - 6 * excess));
         }
         double wanted = std::min(Profile(car, car.station + car.speed * 0.08), limit);
         double before = std::min(Profile(car, car.station - 5), limit),
@@ -492,13 +507,16 @@ void Planner::Search(const double *input, int count, const double *beliefs, std:
     maximum_depth_ = 0;
     std::array<int, MaxCars> intents{};
     int completed = 0;
+    double baseline_sum = 0;
     for (int iteration = 0; iteration < static_cast<int>(settings_[IterationLimit]); ++iteration) {
         for (int car = 1; car < count; ++car) {
             std::discrete_distribution<int> distribution(beliefs + (car - 1) * lines_,
                                                          beliefs + car * lines_);
             intents[car] = distribution(random_);
         }
-        Simulate(Initial(input, count, intents.data()), 0, 0);
+        State initial = Initial(input, count, intents.data());
+        Simulate(initial, 0, 0);
+        baseline_sum += Rollout(initial, 0);
         completed += 1;
         if (nodes_[0].actions.size() == 1) {
             break;
@@ -518,12 +536,22 @@ void Planner::Search(const double *input, int count, const double *beliefs, std:
             selected = action;
         }
     }
+    int tree_action = selected;
+    State initial = Initial(input, count, intents.data());
+    int baseline =
+        (Feasible(initial, 0) ? 0 : initial.cars[0].target) + lines_ * static_cast<int>(Eligible(initial, 0));
+    double baseline_value = baseline_sum / completed;
+    if (root.sums[selected] / root.counts[selected] <= baseline_value) {
+        selected = baseline;
+    }
     output[0] = selected;
     output[1] = completed;
     output[2] = static_cast<double>(nodes_.size());
     output[3] = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     output[4] = Eligible(Initial(input, count, intents.data()), 0) ? 1 : 0;
     output[5] = maximum_depth_;
+    output[6 + lines_ * 6] = baseline_value;
+    output[7 + lines_ * 6] = tree_action;
     for (int action = 0; action < lines_ * 2; ++action) {
         output[6 + action] = root.counts[action] > 0 ? root.sums[action] / root.counts[action]
                                                      : std::numeric_limits<double>::quiet_NaN();
@@ -553,7 +581,7 @@ thread_local std::string error;
 }
 extern "C" {
 int mcts_abi_version() {
-    return 1;
+    return 3;
 }
 void *mcts_create(const double *settings, const double *paths, const double *target_speeds,
                   const double *positions, const double *offsets, const double *speeds, const double *factors,

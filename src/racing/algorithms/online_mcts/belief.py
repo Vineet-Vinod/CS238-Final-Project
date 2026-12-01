@@ -48,6 +48,8 @@ def update_beliefs(
             )
             nominal = float(np.dot(belief.probabilities, future - prior))
             measured_lateral = max(-4.0, min(4.0, (lane - belief.lane - nominal) / dt))
+            belief.vx = 0.25 * belief.vx + 0.75 * (x - belief.x) / dt
+            belief.vy = 0.25 * belief.vy + 0.75 * (y - belief.y) / dt
             belief.speed = 0.25 * belief.speed + 0.75 * measured_speed
             belief.lateral_speed = 0.65 * belief.lateral_speed + 0.35 * measured_lateral
             mixing = 1 - math.exp(-switch_rate * dt)

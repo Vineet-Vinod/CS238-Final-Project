@@ -1,3 +1,4 @@
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from pydantic import ValidationError
 from racing.algorithms.online_mcts import MCTSDriver
 from racing.algorithms.online_mcts.bank import build_bank
 from racing.algorithms.online_mcts.experiment import RunOptions, run
-from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, FloatArray
+from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, FloatArray, OpponentBelief
 from racing.algorithms.online_mcts.options import Options
 from racing.algorithms.online_mcts.planner import NativePlanner
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig, RaceResult
@@ -100,11 +101,12 @@ def test_decisions_run_at_ten_hertz(mcts_bank: Bank, positions_observation: Obse
     assert driver.last_decision_time == pytest.approx(0.5)
 
 
-def test_boost_actions_require_a_two_second_headway(mcts_bank: Bank) -> None:
+@pytest.mark.parametrize("speed", [20, 90])
+def test_boost_actions_require_a_car_ahead_within_500_metres(mcts_bank: Bank, speed: int) -> None:
     planner = NativePlanner(mcts_bank, Options(iterations=32, budget_ms=0, horizon_seconds=2))
     probabilities = np.zeros((1, 50))
     probabilities[0, 0] = 1
-    far = scene(mcts_bank, gap=300)
+    far = scene(mcts_bank, speed=speed, gap=500)
     decision = planner.search(far, probabilities, seed=7)
     assert not decision.eligible
     assert np.sum(decision.legal[50:]) == 0
@@ -113,10 +115,92 @@ def test_boost_actions_require_a_two_second_headway(mcts_bank: Bank) -> None:
         planner.predict(far, np.zeros(2, dtype=np.int64), 50),
         planner.predict(far, np.zeros(2, dtype=np.int64), 0),
     )
-    close = scene(mcts_bank, gap=100)
+    close = scene(mcts_bank, speed=speed, gap=499)
     decision = planner.search(close, probabilities, seed=7)
     assert decision.eligible
     assert decision.legal[50] == 1
+
+
+@pytest.mark.parametrize("gap, expected", [(499, True), (500, False), (501, False), (-10, False)])
+def test_executor_boost_eligibility_depends_only_on_distance(
+    mcts_bank: Bank, positions_observation: Observation, gap: int, expected: bool
+) -> None:
+    driver = MCTSDriver(mcts_bank, Options(), 7)
+    opponent = positions_observation.opponents[0]
+    station, _ = mcts_bank.project(opponent.state.x, opponent.state.y)
+    for speed in (20, 90):
+        observation = replace(
+            positions_observation,
+            ego=replace(positions_observation.ego, station=station - gap, speed=speed),
+        )
+        assert driver.eligible(observation) is expected
+
+
+def test_recovery_does_not_ratchet_speed_down_below_the_line_target(
+    mcts_bank: Bank, positions_observation: Observation
+) -> None:
+    driver = MCTSDriver(mcts_bank, Options(normal_speed_kmh=352), 7)
+    station = 1473.0
+    x, y, profile = mcts_bank.sample(0, station)
+    limits = []
+    for speed in (20, 40):
+        observation = replace(
+            positions_observation,
+            opponents=(),
+            ego=replace(positions_observation.ego, station=station, x=x + 5, y=y, speed=speed),
+        )
+        limit = driver.following_speed(observation)
+        assert driver.tracking_excess > 0
+        assert speed < limit < profile
+        limits.append(limit)
+    assert limits[0] == limits[1]
+    planner = NativePlanner(mcts_bank, Options())
+    state = scene(mcts_bank, speed=20)
+    state[0, 2] += 5
+    prediction = planner.predict(state, np.zeros(1, dtype=np.int64), 0)
+    assert prediction[1] > state[0, 1]
+
+
+def test_collision_shield_accounts_for_observed_lateral_convergence(
+    mcts_bank: Bank, positions_observation: Observation
+) -> None:
+    driver = MCTSDriver(mcts_bank, Options(), 7)
+    station = 1473.0
+    x, y, _ = mcts_bank.sample(0, station)
+    before, after = mcts_bank.sample(0, station - 4), mcts_bank.sample(0, station + 4)
+    heading = math.atan2(after[1] - before[1], after[0] - before[0])
+    fx, fy = math.cos(heading), math.sin(heading)
+    nx, ny = -fy, fx
+    ego = replace(
+        positions_observation.ego,
+        station=station,
+        x=x,
+        y=y,
+        heading=heading,
+        speed=80,
+        vx=80 * fx,
+        vy=80 * fy,
+        lane=0,
+    )
+    opponent = positions_observation.opponents[0]
+    state = replace(opponent.state, x=x + 15 * fx + 4.5 * nx, y=y + 15 * fy + 4.5 * ny)
+    observation = replace(positions_observation, ego=ego, opponents=(replace(opponent, state=state),))
+    other_station, lane = mcts_bank.project(state.x, state.y)
+    belief = OpponentBelief(
+        np.full(50, 1 / 50),
+        other_station,
+        60,
+        lane,
+        0,
+        0,
+        state.x,
+        state.y,
+        vx=60 * fx - 3 * nx,
+        vy=60 * fy - 3 * ny,
+    )
+    driver.beliefs[opponent.name] = belief
+    driver.following_speed(observation)
+    assert driver.collision_limit < ego.speed
 
 
 def test_mcts_keeps_the_fast_baseline_and_builds_observation_children(mcts_bank: Bank) -> None:
@@ -165,12 +249,13 @@ def test_invalid_planner_options_are_rejected(parameters: dict[str, int]) -> Non
         Options.model_validate(parameters)
 
 
-def test_fixed_reference_retains_native_pace(tmp_path: Path) -> None:
+@pytest.mark.parametrize("planning", [False, True])
+def test_reference_retains_native_pace(tmp_path: Path, planning: bool) -> None:
     summary = run(
         RunOptions(
             cars=1,
             output=tmp_path,
-            planner=Options(planning=False, normal_speed_kmh=352, boost_speed_kmh=352),
+            planner=Options(planning=planning, normal_speed_kmh=352, boost_speed_kmh=352),
         )
     )
     assert summary["all_stints_valid"] is True

@@ -117,6 +117,16 @@ def run(options: RunOptions) -> dict[str, object]:
                 "yield_to",
                 "speed_cap_kmh",
                 "boost_to",
+                "profile_mps",
+                "target_mps",
+                "collision_limit_mps",
+                "traffic_limit_mps",
+                "tracking_excess_m",
+                "blend_fraction",
+                "throttle",
+                "brake",
+                "steer",
+                "planned_acceleration_mps2",
             ]
         )
         decision_stream = stack.enter_context((output / "decisions.csv").open("w", newline=""))
@@ -142,6 +152,8 @@ def run(options: RunOptions) -> dict[str, object]:
                 "ego_station_error_m",
                 "ego_speed_error_mps",
                 "opponent_station_error_m",
+                "baseline_q",
+                "tree_action",
             ]
         )
         belief_stream = stack.enter_context((output / "beliefs.csv").open("w", newline=""))
@@ -194,6 +206,8 @@ def run(options: RunOptions) -> dict[str, object]:
                             decision.values[hold],
                             decision.visits[hold],
                             *driver.model_error,
+                            decision.baseline_value,
+                            decision.tree_action,
                         ]
                     )
                     for name, belief in driver.beliefs.items():
@@ -228,6 +242,23 @@ def run(options: RunOptions) -> dict[str, object]:
                             "",
                             driver.speed_cap * 3.6,
                             "eligible" if driver.mode else "",
+                            min(
+                                bank.sample(driver.source, state.station)[2],
+                                bank.sample(driver.target, state.station)[2],
+                            ),
+                            driver.sample(state.station + state.speed * 0.08)[2],
+                            driver.collision_limit,
+                            driver.traffic_limit,
+                            driver.tracking_excess,
+                            driver.fraction(state.station),
+                            driver.last_action.throttle,
+                            driver.last_action.brake,
+                            driver.last_action.steer,
+                            (
+                                driver.sample(state.station + 5)[2] ** 2
+                                - driver.sample(state.station - 5)[2] ** 2
+                            )
+                            / 20,
                         ]
                     )
             for first, a in enumerate(environment.racers):
@@ -291,7 +322,7 @@ def run(options: RunOptions) -> dict[str, object]:
             "loss_penalty": options.planner.loss_penalty,
             "normal_speed_kmh": options.planner.normal_speed_kmh,
             "boost_speed_kmh": options.planner.boost_speed_kmh,
-            "boost_headway_s": options.planner.boost_headway_s,
+            "boost_distance_m": options.planner.boost_distance_m,
             "observations": "All active opponents' x/y positions only; speed and lane estimated from position history",
             "seconds": result.simulated_seconds,
             "setup_s": setup,
@@ -372,6 +403,7 @@ def main() -> int:
     parser.add_argument("--loss-penalty", type=float, default=1)
     parser.add_argument("--normal-speed-kmh", type=float, default=320)
     parser.add_argument("--boost-speed-kmh", type=float, default=352)
+    parser.add_argument("--boost-distance-m", type=float, default=500)
     parser.add_argument("--fixed", action="store_true")
     parser.add_argument("--synchronized", action="store_true")
     parser.add_argument(
@@ -391,6 +423,7 @@ def main() -> int:
         "loss_penalty": args.pop("loss_penalty"),
         "normal_speed_kmh": args.pop("normal_speed_kmh"),
         "boost_speed_kmh": args.pop("boost_speed_kmh"),
+        "boost_distance_m": args.pop("boost_distance_m"),
         "planning": not args.pop("fixed"),
         "synchronized": args.pop("synchronized"),
     }

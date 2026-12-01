@@ -54,6 +54,8 @@ class MCTSDriver(RacingLineDriver):
         self.speed_cap = options.normal_speed_kmh / 3.6
         self.traffic_limit = 200.0
         self.collision_limit = 200.0
+        self.tracking_excess = 0.0
+        self.last_action = Action(0, 0, 0)
         self.braking_speeds = np.linspace(0, 120, 481)
         ratio = np.clip(
             self.braking_speeds * 17 / self.tuning["maxForwardSpeed"] / self.tuning["brakeFullEffectSpeed"],
@@ -114,7 +116,7 @@ class MCTSDriver(RacingLineDriver):
         for opponent in observation.opponents:
             station, _ = self.bank.project(opponent.state.x, opponent.state.y)
             gap = signed_distance(station, observation.ego.station, self.policy.lap_length)
-            if 0 < gap / max(5, observation.ego.speed) < self.options.boost_headway_s:
+            if 0 < gap < self.options.boost_distance_m:
                 return True
         return False
 
@@ -235,7 +237,12 @@ class MCTSDriver(RacingLineDriver):
             )
             relative = modeled_lanes[:, 0] - modeled_lanes[:, 1]
             blocking = float(np.sum(belief.probabilities * (np.abs(lane + relative - car.lane) < 2.9)))
-            if blocking < 0.18:
+            nx, ny = -math.sin(car.heading), math.cos(car.heading)
+            lateral = (opponent.state.x - car.x) * nx + (opponent.state.y - car.y) * ny
+            lateral_rate = (belief.vx - car.vx) * nx + (belief.vy - car.vy) * ny
+            future = lateral + lateral_rate
+            converging = lateral * future <= 0 or min(abs(lateral), abs(future)) < 2.9
+            if blocking < 0.18 and not converging:
                 continue
             clearance = max(0, gap - 5.8)
             stopping = float(np.interp(belief.speed, self.braking_speeds, self.braking_distances))
@@ -256,8 +263,15 @@ class MCTSDriver(RacingLineDriver):
             self.bank.tracking_errors[self.source, index], self.bank.tracking_errors[self.target, index]
         )
         excess = math.hypot(car.x - x, car.y - y) - allowance - 0.3
+        self.tracking_excess = excess
         if excess > 0:
-            limit = min(limit, max(10, car.speed - 2 * excess))
+            # A fixed line target avoids integrating another speed reduction every control tick.
+            reference_speed = min(
+                self.bank.sample(self.source, car.station)[2],
+                self.bank.sample(self.target, car.station)[2],
+                self.speed_cap,
+            )
+            limit = min(limit, max(10, reference_speed - 6 * excess))
             self.stats.recovery_seconds += observation.dt
         return limit
 
@@ -287,6 +301,7 @@ class MCTSDriver(RacingLineDriver):
         if excess > 0.5:
             action = replace(action, throttle=0, brake=max(action.brake, clamp(excess / 2)))
             self.stats.shield_seconds += observation.dt
+        self.last_action = action
         return action
 
 
