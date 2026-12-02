@@ -157,6 +157,10 @@ def run(options: RunOptions) -> dict[str, object]:
                 "comparison_samples",
                 "candidate_policy_q",
                 "tree_proposal_q",
+                "legal_count",
+                "legal_lines",
+                "visited_lines",
+                "evaluated_lines",
             ]
         )
         belief_stream = stack.enter_context((output / "beliefs.csv").open("w", newline=""))
@@ -214,6 +218,19 @@ def run(options: RunOptions) -> dict[str, object]:
                             decision.comparison_samples,
                             decision.policy_values[decision.action],
                             decision.values[decision.tree_action],
+                            int(np.sum(decision.legal)),
+                            " ".join(
+                                str(int(action) % options.planner.trajectories)
+                                for action in np.flatnonzero(decision.legal)
+                            ),
+                            " ".join(
+                                str(int(action) % options.planner.trajectories)
+                                for action in np.flatnonzero(decision.visits > 0)
+                            ),
+                            " ".join(
+                                str(int(action) % options.planner.trajectories)
+                                for action in np.flatnonzero(np.isfinite(decision.policy_values))
+                            ),
                         ]
                     )
                     for name, belief in driver.beliefs.items():
@@ -320,6 +337,7 @@ def run(options: RunOptions) -> dict[str, object]:
             "grid_lines": lines,
             "decision_seconds": options.planner.decision_seconds,
             "horizon_seconds": options.planner.horizon_seconds,
+            "planning_step_seconds": options.planner.planning_step_seconds,
             "iteration_limit": options.planner.iterations,
             "budget_ms": options.planner.budget_ms,
             "opponent_switch_rate": options.planner.opponent_switch_rate,
@@ -402,6 +420,7 @@ def main() -> int:
     parser.add_argument("--grid-lines", type=int, nargs="+")
     parser.add_argument("--trajectories", type=int, default=50)
     parser.add_argument("--horizon", type=float, default=6)
+    parser.add_argument("--planning-step", type=float, default=0.1)
     parser.add_argument("--iterations", type=int, default=16)
     parser.add_argument("--budget-ms", type=float, default=0)
     parser.add_argument("--pass-reward", type=float, default=2)
@@ -423,6 +442,7 @@ def main() -> int:
     planner = {
         "trajectories": args.pop("trajectories"),
         "horizon_seconds": args.pop("horizon"),
+        "planning_step_seconds": args.pop("planning_step"),
         "iterations": args.pop("iterations"),
         "budget_ms": args.pop("budget_ms"),
         "pass_reward": args.pop("pass_reward"),

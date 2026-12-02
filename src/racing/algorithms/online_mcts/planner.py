@@ -59,6 +59,7 @@ class NativePlanner:
                 6.5,
                 0.2,
                 options.loss_penalty,
+                round(options.planning_step_seconds / options.decision_seconds),
             ],
             dtype=np.float64,
         )
@@ -68,7 +69,7 @@ class NativePlanner:
         try:
             self._library.mcts_abi_version.argtypes = []
             self._library.mcts_abi_version.restype = ctypes.c_int
-            if self._library.mcts_abi_version() != 6:
+            if self._library.mcts_abi_version() != 7:
                 raise RuntimeError("Incompatible MCTS library; run make mcts-build")
         except AttributeError as error:
             raise RuntimeError("MCTS library is stale; run make mcts-build") from error

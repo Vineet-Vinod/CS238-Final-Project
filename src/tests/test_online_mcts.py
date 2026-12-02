@@ -327,8 +327,11 @@ def test_rollout_completes_a_pass_before_returning_to_the_reference(mcts_bank: B
 
 
 @pytest.mark.parametrize("seed", [7, 19, 41])
-def test_equivalent_policies_share_the_same_future_randomness(mcts_bank: Bank, seed: int) -> None:
-    planner = NativePlanner(mcts_bank, Options(opponent_switch_rate=2))
+@pytest.mark.parametrize("planning_step", [0.1, 0.5])
+def test_equivalent_policies_share_the_same_future_randomness(
+    mcts_bank: Bank, seed: int, planning_step: float
+) -> None:
+    planner = NativePlanner(mcts_bank, Options(opponent_switch_rate=2, planning_step_seconds=planning_step))
     state = scene(mcts_bank, speed=70, gap=12)
     state[1, 1] = 70
     comparison = planner.compare(state, np.zeros(2, dtype=np.int64), 0, seed)
@@ -396,3 +399,51 @@ def test_mcts_completes_a_native_two_car_stint(tmp_path: Path) -> None:
     decisions = summary["decisions"]
     assert isinstance(decisions, int)
     assert decisions > 5000
+
+
+@pytest.mark.parametrize("horizon", [6.0, 12.3, 18.0])
+def test_coarse_choices_preserve_fine_physics_and_discounted_value(mcts_bank: Bank, horizon: float) -> None:
+    state = scene(mcts_bank, speed=70)
+    intents = np.zeros(1, dtype=np.int64)
+    fine = NativePlanner(mcts_bank, Options(horizon_seconds=horizon))
+    coarse = NativePlanner(mcts_bank, Options(horizon_seconds=horizon, planning_step_seconds=0.5))
+    assert coarse.compare(state, intents, 0).baseline_value == pytest.approx(
+        fine.compare(state, intents, 0).baseline_value, abs=1e-10
+    )
+    assert np.array_equal(coarse.predict(state, intents, 0, steps=40), fine.predict(state, intents, 0, steps=40))
+
+
+@pytest.mark.parametrize("step", [0.05, 0.15, 0.25])
+def test_coarse_choices_require_whole_fine_steps(step: float) -> None:
+    with pytest.raises(ValidationError, match="whole multiple"):
+        Options(planning_step_seconds=step)
+
+
+@pytest.mark.parametrize("penalty", [0.75, 1.0])
+def test_position_loss_can_cost_less_than_a_pass(mcts_bank: Bank, penalty: float) -> None:
+    state = scene(mcts_bank, speed=0, gap=-5.2)
+    state[1, 1] = 90
+    state[1, 2] += 8
+    intents = np.zeros(2, dtype=np.int64)
+    rewarded = NativePlanner(mcts_bank, Options(pass_reward=2, loss_penalty=penalty))
+    progress_only = NativePlanner(mcts_bank, Options(pass_reward=0))
+    first = rewarded.predict(state, intents, 0, steps=3)
+    second = progress_only.predict(state, intents, 0, steps=3)
+    assert first[-1] == 0
+    assert first[-2] - second[-2] == pytest.approx(-2 * penalty)
+
+
+def test_passing_corridor_must_stay_on_one_side(mcts_bank: Bank) -> None:
+    from racing.algorithms.online_mcts.study import corridors
+
+    offsets = np.zeros_like(mcts_bank.model_offsets)
+    speeds = np.repeat(mcts_bank.speeds[:1], 50, axis=0)
+    offsets[1] = 3
+    bank = replace(mcts_bank, model_offsets=offsets, speeds=speeds)
+    count, penalty = corridors(bank, leader=0, sample=0)
+    assert count == 1
+    assert penalty == pytest.approx(0)
+    offsets[1, 1::2] = -3
+    count, penalty = corridors(bank, leader=0, sample=0)
+    assert count == 0
+    assert math.isnan(penalty)

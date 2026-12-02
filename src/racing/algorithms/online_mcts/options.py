@@ -12,7 +12,8 @@ class Options(BaseModel):
     trajectories: int = Field(default=50, ge=4, le=50)
     initial_line: int = Field(default=0, ge=0, le=49)
     decision_seconds: float = Field(default=0.1, ge=0.05, le=0.5)
-    horizon_seconds: float = Field(default=6, ge=1, le=12)
+    horizon_seconds: float = Field(default=6, ge=1, le=24)
+    planning_step_seconds: float = Field(default=0.1, ge=0.05, le=1)
     iterations: int = Field(default=16, ge=4, le=2048)
     budget_ms: float = Field(default=0, ge=0, le=20)
     opponent_switch_rate: float = Field(default=0.15, ge=0, le=2)
@@ -34,4 +35,7 @@ class Options(BaseModel):
             raise ValueError("Initial trajectory must be in the bank")
         if self.boost_speed_kmh < self.normal_speed_kmh:
             raise ValueError("Boost speed must be at least the normal speed")
+        ratio = self.planning_step_seconds / self.decision_seconds
+        if ratio < 1 or abs(ratio - round(ratio)) > 1e-8:
+            raise ValueError("Planning step must be a whole multiple of the decision interval")
         return self

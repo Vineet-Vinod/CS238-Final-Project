@@ -37,7 +37,7 @@ Planner::Planner(const double *settings, const double *paths, const double *targ
       lines_(static_cast<int>(settings[LineCount])), samples_(static_cast<int>(settings[SampleCount])) {
     std::copy_n(settings, settings_.size(), settings_.begin());
     if (lines_ < 1 || lines_ > MaxLines || samples_ < 64 || settings_[StepSeconds] <= 0 ||
-        settings_[HorizonSteps] < 1) {
+        settings_[HorizonSteps] < 1 || settings_[TailSteps] < 1) {
         throw std::invalid_argument("Invalid MCTS model dimensions");
     }
     nodes_.reserve(static_cast<std::size_t>(settings_[IterationLimit]) + 1);
@@ -490,18 +490,35 @@ int Planner::Continuation(const State &state) const {
     }
     return (Feasible(state, 0) ? 0 : ego.target) + mode;
 }
-double Planner::Rollout(State state, int depth) const {
-    double total = 0, discount = 1;
-    for (int step = depth; step < static_cast<int>(settings_[HorizonSteps]) && !state.terminal; ++step) {
-        total += discount * Advance(state, Continuation(state));
+double Planner::DecisionDuration(const State &state) const {
+    int remaining = static_cast<int>(settings_[HorizonSteps]) -
+                    static_cast<int>(std::llround(state.elapsed / settings_[StepSeconds]));
+    int count = state.elapsed == 0 ? 1 : static_cast<int>(settings_[TailSteps]);
+    return std::max(0, std::min(count, remaining)) * settings_[StepSeconds];
+}
+double Planner::PlanStep(State &state, int action) const {
+    int steps = static_cast<int>(std::llround(DecisionDuration(state) / settings_[StepSeconds]));
+    double value = 0, discount = 1;
+    for (int step = 0; step < steps && !state.terminal; ++step) {
+        value += discount * Advance(state, action);
         discount *= std::exp(-settings_[StepSeconds] / settings_[DiscountSeconds]);
+    }
+    return value;
+}
+double Planner::Rollout(State state) const {
+    double total = 0, discount = 1;
+    while (!state.terminal && DecisionDuration(state) > 0) {
+        double duration = DecisionDuration(state);
+        total += discount * PlanStep(state, Continuation(state));
+        discount *= std::exp(-duration / settings_[DiscountSeconds]);
     }
     return total;
 }
 double Planner::PolicyValue(State state, int action) const {
-    double value = Advance(state, action);
+    double duration = DecisionDuration(state);
+    double value = PlanStep(state, action);
     if (!state.terminal) {
-        value += std::exp(-settings_[StepSeconds] / settings_[DiscountSeconds]) * Rollout(state, 1);
+        value += std::exp(-duration / settings_[DiscountSeconds]) * Rollout(state);
     }
     return value;
 }
@@ -520,7 +537,7 @@ Comparison Planner::CompareRollouts(const State &state, int action) const {
 }
 double Planner::Simulate(State state, int node, int depth) {
     maximum_depth_ = std::max(maximum_depth_, depth);
-    if (depth >= static_cast<int>(settings_[HorizonSteps]) || state.terminal) {
+    if (DecisionDuration(state) <= 0 || state.terminal) {
         return 0;
     }
     if (nodes_[node].actions.empty()) {
@@ -541,8 +558,9 @@ double Planner::Simulate(State state, int node, int depth) {
             selected = action;
         }
     }
-    double value = Advance(state, selected);
-    if (!state.terminal && depth + 1 < static_cast<int>(settings_[HorizonSteps])) {
+    double duration = DecisionDuration(state);
+    double value = PlanStep(state, selected);
+    if (!state.terminal && DecisionDuration(state) > 0) {
         Edge key{node, selected, Observation(state)};
         auto found = children_.find(key);
         double future;
@@ -550,11 +568,11 @@ double Planner::Simulate(State state, int node, int depth) {
             int child = static_cast<int>(nodes_.size());
             nodes_.emplace_back();
             children_.emplace(key, child);
-            future = Rollout(state, depth + 1);
+            future = Rollout(state);
         } else {
             future = Simulate(state, found->second, depth + 1);
         }
-        value += std::exp(-settings_[StepSeconds] / settings_[DiscountSeconds]) * future;
+        value += std::exp(-duration / settings_[DiscountSeconds]) * future;
     }
     nodes_[node].visits += 1;
     nodes_[node].counts[selected] += 1;
@@ -707,7 +725,7 @@ thread_local std::string error;
 }
 extern "C" {
 int mcts_abi_version() {
-    return 6;
+    return 7;
 }
 void *mcts_create(const double *settings, const double *paths, const double *target_speeds,
                   const double *positions, const double *offsets, const double *speeds, const double *factors,

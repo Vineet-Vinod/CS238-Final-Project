@@ -38,7 +38,8 @@ enum Setting {
     DiscountSeconds = 28,
     BodyMargin = 29,
     ReactionSeconds = 30,
-    LossPenalty = 31
+    LossPenalty = 31,
+    TailSteps = 32
 };
 constexpr int MaxCars = 16;
 constexpr int MaxLines = 50;
@@ -92,7 +93,7 @@ class Planner {
                  double *output);
 
   private:
-    std::array<double, 32> settings_;
+    std::array<double, 33> settings_;
     const double *paths_, *target_speeds_, *positions_, *offsets_, *speeds_, *factors_, *curvature_, *centre_,
         *node_scales_, *native_laps_, *tracking_errors_;
     std::array<double, 481> stopping_{};
@@ -123,7 +124,9 @@ class Planner {
     std::vector<int> Actions(const State &state);
     std::uint64_t Observation(const State &state) const;
     int Continuation(const State &state) const;
-    double Rollout(State state, int depth) const;
+    double DecisionDuration(const State &state) const;
+    double PlanStep(State &state, int action) const;
+    double Rollout(State state) const;
     double PolicyValue(State state, int action) const;
     double CandidateValue(const State &state, int action, const std::mt19937_64 &future,
                           const std::mt19937_64 &next) const;

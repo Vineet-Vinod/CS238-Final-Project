@@ -85,3 +85,45 @@ Experiments run serially under the existing kernel memory guard, with no job swa
 Counterattacks now occur, but not in every seed. The model still shares fast execution traces between profiles, although slower cornering changes tracking. Opponent future line changes use a uniform hazard rather than the actual opponent planner. Mode-specific execution calibration, better opponent forecasts and more seeds are needed before claiming reliable close racing. The three-particle verification panel is a compute tradeoff, not a safety proof.
 
 This branch is stacked on PR #2, which supplies the existing simulator bridge, trajectory generation and qualifying controller. The new policy does not run the previous offline value iteration.
+
+## Horizon and position-loss study
+
+`--planning-step` changes the spacing of future action choices without changing the immediate action or the 0.1-second execution schedule. The first forecast choice lasts one decision interval. Later choices last the specified multiple of that interval, clipped at the end of the horizon. Physics, contact checks and reward discounting still run at the fine interval inside each choice. This keeps contact checks at their existing resolution. The 12-second reward discount timescale is unchanged. Supported horizons extend to 24 seconds.
+
+For example, `--horizon 12 --planning-step 0.5 --loss-penalty 0.75` uses a twelve-second forecast, half-second future choices and a position-loss cost of 1.5, while keeping the pass bonus at 2. This changes the preference for holding a position; it does not script yielding or reduce the collision penalty. Longer horizons still integrate more physics and can cost more CPU despite their coarser tree.
+
+Run the development comparison with:
+
+```bash
+make ai-build mcts-build
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race \
+  uv run --no-sync python -m racing.algorithms.online_mcts.study
+```
+
+The study compares baseline, coarse-only, longer/coarse, lower-loss-only and combined configurations on seeds 7, 19 and 41. The additional baseline/horizon/loss/combined check uses seeds 73 and 101, reserved before candidate results. Add `--variants baseline horizon yield combined --seeds 73 101` to reproduce it. Outputs go under `Build/online-mcts/horizon-study`; completed runs resume only when their options match. The study checks total storage across the three experiment worktrees against the existing 462,266,368-byte baseline and reserves 200 MB below the 5 GB limit. Run inside the existing memory guard.
+
+`phases.json` separates alongside, close following and catching time from recorded station gaps while both cars are active. A static corridor audit uses calibrated lane offsets, requiring 2.9 m separation on one side for 100 m and at most 0.5 s extra target-profile travel time. It does not establish transition feasibility or a safe complete pass. Additional decision columns record legal action count, visited lines and compared policies so this screen can be applied to search coverage. These diagnostics do not feed hidden opponent line IDs into the planner.
+
+The 23-run comparison gives the following pass counts. All baseline, horizon, lower-loss and combined races finish six valid car-laps without contact.
+
+| Configuration | Seed 7 | Seed 19 | Seed 41 | Seed 73 | Seed 101 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline: 6 s, 0.1 s choices, loss cost 2 | 1 | 3 | 1 | 2 | 2 |
+| Coarse only: 6 s, 0.5 s choices, loss cost 2 | 0, contact/DNF | 1, contact/DNF | 3 | — | — |
+| Longer/coarse: 12 s, 0.5 s choices, loss cost 2 | 3 | 0 | 3 | 1 | 2 |
+| Lower loss only: 6 s, 0.1 s choices, loss cost 1.5 | 1 | 3 | 1 | 2 | 2 |
+| Combined: 12 s, 0.5 s choices, loss cost 1.5 | 4 | 2 | 3 | 1 | 2 |
+
+The combined setting raises the total from 9 to 12 passes. That gain is concentrated in the familiar development seeds, with 9 versus 5 passes; the reserved seeds produce 3 versus 4. The minimum is still one pass. These results do not establish consistent improvement, so the baseline defaults are retained. A pass event before contact remains recorded, but a failed race is not counted as a clean completed stint.
+
+Most race time is spent close behind, rather than catching from a large gap. Baseline seed 7 spends 280 seconds at an 8–40 m longitudinal gap and only 3.3 seconds farther than 40 m. Static passing corridors exist along 48.0% of the reference lap under the 2.9 m/100 m screen. Raising clearance to 3.7 m reduces availability to 37.4%. Under the model's speed-times-curvature split at 0.1 rad/s, availability is 65.5% on straights and 42.2% while turning. Many globally distinct lines share local geometry.
+
+The reserved baseline races expose a search coverage limit. At close-following decisions with multiple choices, an acceptable static corridor is legal 44.2% of the time, visited 12.0% and included in the final policy comparison 6.6%. The mean pool has 30.4 legal lines, 7.5 visited and 3.9 compared. This suggests prioritizing feasible passing candidates within the current budget before adding more trajectories or a larger pass bonus. A static corridor still does not guarantee a safe transition or eventual pass.
+
+Coarser choices also change what the tree can explicitly optimize. The baseline development runs reach at most 1.4 seconds of explicit tree decisions, with continuation rollouts covering the rest of the six-second forecast. The twelve-second runs reach about 5.6–6.1 seconds of explicit choices. This is a search-budget effect, not a convergence result.
+
+Combined frame p99 ranges from 11.0 to 33.0 ms across seeds. Seed 73 includes a 1193 ms wall-frame outlier, while its maximum CPU frame time is 76.2 ms. The records span an interrupted session, and the outlier's cause was not isolated. Fixed-count planning still does not guarantee 60 Hz, and rendering is excluded.
+
+`study_results.json` preserves exact options, phases, failures, search coverage, timings and trace hashes. All three repeated baseline race CSVs match the previous implementation byte for byte. See the [full comparison and replays](http://darkmac:1516/cs238-mcts-horizon-study.html).
+
+Validation: `make python-check` passes mypy, Ruff and all 92 tests. Sampled machine memory peaked at 6.23 GB, and total additional local experiment storage after report generation is 4.73 GB, within the 10 GB / 5 GB limits.

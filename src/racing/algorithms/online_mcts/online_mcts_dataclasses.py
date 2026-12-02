@@ -107,3 +107,13 @@ class Statistics:
     maximum_seconds: float = 0.0
     maximum_nodes: int = 0
     maximum_depth: int = 0
+
+
+@dataclass(frozen=True)
+class StudyFrame:
+    station: float
+    speed: float
+    active: bool
+    target: int
+    collision_limit: float
+    profile: float
