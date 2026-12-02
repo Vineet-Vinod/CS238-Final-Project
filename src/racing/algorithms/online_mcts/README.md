@@ -294,3 +294,28 @@ Live compute p99/max was 8.94/12.07 ms per 30 Hz update. Actual update-interval 
 The immediate execution shield skips opponents beside or behind, so it does not enforce side-by-side corner room. The current live telemetry does not retain trajectory IDs or search decisions, and cannot determine whether the convergence was a new line switch or continued tracking. A future safety change needs to cover both cases, with decision logging to diagnose the chosen path. The first human race therefore establishes a working live setup and exposes a clearance failure, rather than demonstrating safe racing.
 
 See the [human-race calibration and first-drive report](http://darkmac:1516/cs238-human-ai-ready.html).
+
+
+## Side-by-side corner clearance
+
+The executor reserves a temporary lateral corridor when observed positions put another car alongside or predict overlap within one second. It uses physical separation in the ego body frame to avoid treating diagonal single-file cars as side-by-side. A reservation retains its side until the overlap clears and then fades over one second. Cars ahead and behind are both covered.
+
+Steering lookahead points are constrained to leave three metres of lateral room within the existing track bounds. A smooth join limits target discontinuities, and the controller applies its grip-based speed limit to the corrected path. If the corridor cannot fit, the car holds its current lane and the trailing car yields; a consistent side rule resolves near-level ties. New line switches are disabled while the reservation is active.
+
+The planner retains 50 discrete lines and its existing search budget. This is an execution shield, with temporary continuous steering-target correction. Native rollout geometry remains nominal, so forecasts during a constrained maneuver are approximate. The shield does not establish collision-free racing against arbitrary human maneuvers.
+
+The recorded corner replay uses native AI dynamics and interpolated human positions. The unguarded reference path contacts at about 164.33 s, close to the recorded 164.29 s event. The guarded replay avoids contact. Across nine time/heading variations, the control contacts in two and the guard in none; all guarded native trajectories remain on track. Human body heading is inferred, and the two seconds after the recorded endpoint use a synthetic lane-holding braking continuation.
+
+Three-lap two-AI validation retains racing:
+
+| Seed | Control passes | Guarded passes | Guarded contacts | Finished |
+| --- | ---: | ---: | ---: | ---: |
+| 7 | 4 | 6 | 0 | 2/2 |
+| 19 | 2 | 4 | 0 | 2/2 |
+| 41 | Not rerun | 9 | 0 | 2/2 |
+
+All eighteen guarded car-laps were valid, with no stalls. These runs use the previous 12-second/coarse planner and the original 320/352 km/h modes with the 30 km/h normal-profile penalty. The separate human-pace proxy uses equal 300 km/h caps and no penalty; it retains 86.20 s flying laps, with 5.46/5.91 ms compute p99/max per 30 Hz update. Free-air regression traces are unchanged by the guard.
+
+Human sessions now save AI-decisions.csv with selected and actual line IDs, active reservations and target corrections. Compressed states.bin.gz stores the existing native bridge packets at 30 Hz and at exact retirement/finish transitions, including the final poses. This supports subsequent diagnosis without guessing the path or body heading.
+
+make python-check passes mypy, Ruff and all 114 tests. Source simulator code, assets and native library hashes are unchanged. clearance_results.json preserves the controls, replay variations, configurations and resource measurements. See the [clearance-fix report](http://darkmac:1516/cs238-side-clearance.html). A new human drive is still needed to assess the corrected behavior interactively.

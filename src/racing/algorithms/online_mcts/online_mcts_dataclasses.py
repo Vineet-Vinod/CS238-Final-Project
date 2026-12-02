@@ -155,3 +155,26 @@ class RaceIncident:
     y_m: float
     heading: float
     lap_seconds: float
+
+
+@dataclass
+class SideSpace:
+    side: int
+    lane: float
+    rate: float
+    observed_at: float
+    last_overlap: float
+
+
+@dataclass(frozen=True)
+class ClearanceReplayResult:
+    enabled: bool
+    time_offset: float
+    heading_offset: float
+    contact_time: float | None
+    minimum_distance: float
+    maximum_correction: float
+    on_track: bool
+    control_p99_ms: float
+    control_max_ms: float
+    reference_pose_error_m: float

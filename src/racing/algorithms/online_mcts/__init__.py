@@ -10,6 +10,7 @@ from racing.algorithms.discrete_trajectories import blend
 from racing.algorithms.discrete_trajectories.bank import DOWNFORCE_GAIN, LATERAL_ACCELERATION
 from racing.algorithms.online_mcts.bank import build_bank
 from racing.algorithms.online_mcts.belief import signed_distance, update_beliefs
+from racing.algorithms.online_mcts.clearance import ClearanceGuard
 from racing.algorithms.online_mcts.online_mcts_dataclasses import (
     Bank,
     Decision,
@@ -32,6 +33,7 @@ class MCTSDriver(RacingLineDriver):
         ]
         super().__init__(bank.policy, plan, bank.tuning)
         self.bank = bank
+        self.clearance = ClearanceGuard(bank)
         self.options = options
         self.seed = seed
         self.planner = NativePlanner(bank, options)
@@ -86,7 +88,7 @@ class MCTSDriver(RacingLineDriver):
         a = self.bank.sample(self.source, station)
         b = a if self.source == self.target else self.bank.sample(self.target, station)
         weight = self.fraction(station)
-        return a[0] + (b[0] - a[0]) * weight, a[1] + (b[1] - a[1]) * weight
+        return self.clearance.point(station, a[0] + (b[0] - a[0]) * weight, a[1] + (b[1] - a[1]) * weight)
 
     def sample(self, station: float) -> tuple[float, float, float]:
         a = self.bank.sample(self.source, station)
@@ -94,8 +96,9 @@ class MCTSDriver(RacingLineDriver):
         weight = self.fraction(station)
         x = a[0] + (b[0] - a[0]) * weight
         y = a[1] + (b[1] - a[1]) * weight
+        x, y = self.clearance.point(station, x, y)
         speed = a[2] if weight == 0 else b[2] if weight == 1 else min(a[2], b[2])
-        if 0 < weight < 1:
+        if 0 < weight < 1 or self.clearance.spaces:
             before, after = self.path(station - 4), self.path(station + 4)
             ax, ay = x - before[0], y - before[1]
             bx, by = after[0] - x, after[1] - y
@@ -114,7 +117,7 @@ class MCTSDriver(RacingLineDriver):
         target = min(speed, self.speed_cap)
         if self.mode == 0:
             target = max(0, target - self.options.normal_speed_penalty_kmh / 3.6)
-        return x, y, min(target, self.traffic_limit)
+        return x, y, min(target, self.traffic_limit, self.clearance.speed_limit)
 
     def eligible(self, observation: Observation) -> bool:
         for opponent in observation.opponents:
@@ -143,7 +146,7 @@ class MCTSDriver(RacingLineDriver):
             0,
             0,
             self.mode,
-            float(aligned and math.hypot(car.x - x, car.y - y) < 1),
+            float(aligned and math.hypot(car.x - x, car.y - y) < 1 and not self.clearance.spaces),
         )
         probabilities = np.zeros((max(1, len(self.beliefs)), self.options.trajectories))
         for index, (name, belief) in enumerate(self.beliefs.items(), start=1):
@@ -293,6 +296,8 @@ class MCTSDriver(RacingLineDriver):
         return limit
 
     def update_progress(self, observation: Observation) -> None:
+        if self.options.side_clearance:
+            self.clearance.update(observation, self.beliefs)
         car = observation.ego
         if self.last_station is None:
             self.progress = car.station

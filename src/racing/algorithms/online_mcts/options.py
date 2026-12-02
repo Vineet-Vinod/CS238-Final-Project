@@ -28,6 +28,7 @@ class Options(BaseModel):
     boost_distance_m: float = Field(default=500, gt=0, le=2000)
     passing_prior: bool = False
     planning: bool = True
+    side_clearance: bool = True
     synchronized: bool = False
 
     @model_validator(mode="after")

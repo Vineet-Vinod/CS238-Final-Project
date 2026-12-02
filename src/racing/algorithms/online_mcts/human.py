@@ -1,17 +1,24 @@
 """Drive against one MCTS opponent with a calibrated speed cap."""
 
 import argparse
+import csv
+import gzip
 import os
 import signal
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 from threading import Event, Thread
+from typing import TextIO
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from racing.algorithms.online_mcts import MCTSDriver
 from racing.algorithms.online_mcts.experiment import check_storage
 from racing.algorithms.online_mcts.options import Options
-from racing.helpers.config import ROOT, DriverConfig, RaceConfig
+from racing.helpers.config import ROOT, DriverConfig, RaceConfig, RaceResult
+from racing.helpers.environment import RaceEnvironment
+from racing.helpers.live import encode_frame
 from racing.helpers.session import run_session
 
 
@@ -63,6 +70,72 @@ def guard_storage(stopped: Event) -> None:
             os.kill(os.getpid(), signal.SIGKILL)
 
 
+def run_recorded(config: RaceConfig) -> RaceResult:
+    with ExitStack() as captures:
+        diagnostics: TextIO | None = None
+        states: gzip.GzipFile | None = None
+        statuses: dict[str, tuple[str, bool]] = {}
+
+        def capture(environment: RaceEnvironment) -> None:
+            nonlocal diagnostics, states
+            changed = any(statuses.get(r.name) != (r.failure, r.finished) for r in environment.racers)
+            if environment.steps % 4 and not changed and not environment.done:
+                return
+            if diagnostics is None:
+                diagnostics = captures.enter_context(
+                    (config.output / "AI-decisions.csv").open("w", newline="")
+                )
+                states = captures.enter_context(
+                    gzip.GzipFile(config.output / "states.bin.gz", "wb", compresslevel=1, mtime=0)
+                )
+                csv.writer(diagnostics).writerow(
+                    [
+                        "time_s",
+                        "car",
+                        "source",
+                        "target",
+                        "mode",
+                        "side_spaces",
+                        "target_correction_m",
+                        "decision_time_s",
+                        "decision_action",
+                        "decision_ms",
+                        "failure",
+                        "finished",
+                    ]
+                )
+            assert states is not None
+            states.write(encode_frame(environment, 0))
+            writer = csv.writer(diagnostics)
+            for racer in environment.racers:
+                statuses[racer.name] = racer.failure, racer.finished
+                driver = racer.driver
+                if not isinstance(driver, MCTSDriver):
+                    continue
+                decision = driver.decision
+                writer.writerow(
+                    [
+                        environment.steps / 120,
+                        racer.name,
+                        driver.source,
+                        driver.target,
+                        driver.mode,
+                        ";".join(driver.clearance.spaces),
+                        driver.clearance.correction,
+                        driver.last_decision_time,
+                        -1 if decision is None else decision.action,
+                        0 if decision is None else decision.seconds * 1000,
+                        racer.failure,
+                        racer.finished,
+                    ]
+                )
+            if environment.steps % 120 == 0 or environment.done:
+                diagnostics.flush()
+                states.flush()
+
+        return run_session(config, capture)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cap-kmh", type=float, default=300)
@@ -86,7 +159,7 @@ def main() -> None:
     monitor = Thread(target=guard_storage, args=(stopped,), daemon=True)
     monitor.start()
     try:
-        result = run_session(config)
+        result = run_recorded(config)
     finally:
         stopped.set()
         monitor.join()

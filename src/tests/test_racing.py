@@ -187,7 +187,9 @@ def test_custom_policy_and_timeout(tmp_path: Path) -> None:
     output = tmp_path / "episode"
     config = RaceConfig(racers=(DriverConfig(name="custom", algorithm="racing.algorithms.hill_climb:make_driver",
                                             parameters={"headway": 1.0}),), seconds=0.05, output=output)
-    result = run_session(config)
+    seen: list[int] = []
+    result = run_session(config, lambda environment: seen.append(environment.steps))
+    assert seen == list(range(1, 7))
     assert result.steps == 6
     assert result.reason == "timeout"
     assert result.racers[0].failure == "timeout"

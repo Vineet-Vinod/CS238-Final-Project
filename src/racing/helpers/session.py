@@ -4,6 +4,7 @@ import json
 import resource
 import signal
 import time
+from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
@@ -30,7 +31,9 @@ class Arguments(argparse.Namespace):
     seed: int | None
 
 
-def run_session(config: RaceConfig) -> RaceResult:
+def run_session(
+    config: RaceConfig, on_step: Callable[[RaceEnvironment], None] | None = None
+) -> RaceResult:
     output = config.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
@@ -96,6 +99,8 @@ def run_session(config: RaceConfig) -> RaceResult:
                 began_step = time.perf_counter()
                 environment.step(actions)
                 frame_compute_ms += (time.perf_counter() - began_step) * 1000
+                if on_step is not None:
+                    on_step(environment)
                 if environment.steps % 4 == 0:
                     compute_frames.append(frame_compute_ms)
                     if live is None:

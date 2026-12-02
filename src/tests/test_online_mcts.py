@@ -558,3 +558,166 @@ def test_parallel_controls_preserve_native_states_beliefs_and_decisions(synchron
         driver = parallel.racers[1].driver
         assert isinstance(driver, MCTSDriver)
         assert driver.stats.decisions == 20
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+@pytest.mark.parametrize("gap", [-5, 0, 5])
+def test_side_clearance_reserves_room_ahead_and_behind(
+    mcts_bank: Bank, positions_observation: Observation, side: int, gap: int
+) -> None:
+    car = positions_observation.ego
+    forward = math.cos(car.heading), math.sin(car.heading)
+    normal = -forward[1], forward[0]
+    other = positions_observation.opponents[0]
+    other = replace(
+        other,
+        state=replace(
+            other.state,
+            x=car.x + gap * forward[0] + side * 4 * normal[0],
+            y=car.y + gap * forward[1] + side * 4 * normal[1],
+        ),
+    )
+    observation = replace(positions_observation, opponents=(other,))
+    driver = MCTSDriver(mcts_bank, Options(), 7)
+    driver.update_progress(observation)
+    assert driver.clearance.spaces[other.name].side == side
+    x, y = driver.clearance.point(car.station, car.x + side * 6 * normal[0], car.y + side * 6 * normal[1])
+    _, own_lane = mcts_bank.project(x, y)
+    _, other_lane = mcts_bank.project(other.state.x, other.state.y)
+    assert side * (other_lane - own_lane) >= 2.95
+    assert driver.state(observation)[0][0, 10] == 0
+    distant = replace(other, state=replace(other.state, x=car.x + 80 * forward[0], y=car.y + 80 * forward[1]))
+    driver.update_progress(replace(observation, time=0.5, opponents=(distant,)))
+    assert driver.clearance.spaces
+    driver.update_progress(replace(observation, time=1.01, opponents=(distant,)))
+    assert not driver.clearance.spaces
+    assert driver.clearance.point(car.station, car.x, car.y) == (car.x, car.y)
+
+
+@pytest.mark.parametrize("closing, expected", [(20, True), (-20, False)])
+def test_side_clearance_anticipates_an_approaching_car(
+    mcts_bank: Bank, positions_observation: Observation, closing: int, expected: bool
+) -> None:
+    car = positions_observation.ego
+    fx, fy = math.cos(car.heading), math.sin(car.heading)
+    car = replace(car, vx=60 * fx, vy=60 * fy, speed=60)
+    other = positions_observation.opponents[0]
+    other = replace(other, state=replace(other.state, x=car.x - 20 * fx - 4 * fy, y=car.y - 20 * fy + 4 * fx))
+    station, lane = mcts_bank.project(other.state.x, other.state.y)
+    belief = OpponentBelief(
+        np.full(50, 1 / 50),
+        station,
+        60 + closing,
+        lane,
+        0,
+        0,
+        other.state.x,
+        other.state.y,
+        vx=(60 + closing) * fx,
+        vy=(60 + closing) * fy,
+    )
+    driver = MCTSDriver(mcts_bank, Options(), 7)
+    driver.beliefs[other.name] = belief
+    driver.update_progress(replace(positions_observation, ego=car, opponents=(other,)))
+    assert bool(driver.clearance.spaces) is expected
+
+
+def test_recorded_corner_squeeze_is_avoided_with_side_clearance() -> None:
+    from racing.algorithms.online_mcts.replay_clearance import replay
+
+    before = replay(False)
+    after = replay(True)
+    assert before.contact_time is not None and 164.2 < before.contact_time < 164.5
+    assert before.reference_pose_error_m < 0.25
+    assert after.contact_time is None
+    assert after.on_track
+    assert after.maximum_correction > 1
+
+
+def test_side_clearance_leaves_free_air_controls_unchanged() -> None:
+    from racing.helpers.simulator import Simulator
+
+    options = Options(planning=False, normal_speed_penalty_kmh=0)
+    bank = build_bank(ROOT / "Content/Data/silverstone.ffline", ROOT / "Content/Data")
+    before = MCTSDriver(bank, options.model_copy(update={"side_clearance": False}), 7)
+    after = MCTSDriver(bank, options, 7)
+    with Simulator(ROOT / "Content/Data") as first, Simulator(ROOT / "Content/Data") as second:
+        a, b = first.reset(0.01), second.reset(0.01)
+        for step in range(2400):
+            left = before.act(Observation(step / 120, 1 / 120, a, (), ()))
+            right = after.act(Observation(step / 120, 1 / 120, b, (), ()))
+            assert left == right
+            a, b = first.step(left), second.step(right)
+            assert a == b
+
+
+def test_side_clearance_yields_when_no_lateral_corridor_fits(
+    mcts_bank: Bank, positions_observation: Observation
+) -> None:
+    car = positions_observation.ego
+    nx, ny = -math.sin(car.heading), math.cos(car.heading)
+    template = positions_observation.opponents[0]
+    opponents = tuple(
+        replace(
+            template, name=name, state=replace(template.state, x=car.x + offset * nx, y=car.y + offset * ny)
+        )
+        for name, offset in (("left", 2.1), ("right", -2.1))
+    )
+    driver = MCTSDriver(mcts_bank, Options(), 7)
+    driver.update_progress(replace(positions_observation, opponents=opponents))
+    x, y = driver.clearance.point(car.station, car.x, car.y)
+    assert math.hypot(x - car.x, y - car.y) < 0.05
+    assert driver.clearance.speed_limit == 0
+
+
+def test_human_recording_keeps_the_final_native_pose(tmp_path: Path) -> None:
+    import csv
+    import gzip
+
+    from racing.algorithms.online_mcts.human import run_recorded
+    from racing.helpers.live import HEADER, NAME_BYTES
+    from racing.helpers.simulator import STATE_FIELDS
+
+    config = RaceConfig(
+        racers=(
+            DriverConfig(
+                name="AI",
+                algorithm="racing.algorithms.online_mcts:make_driver",
+                parameters=Options(iterations=4, horizon_seconds=1).model_dump(mode="json"),
+            ),
+        ),
+        seconds=0.05,
+        output=tmp_path / "recording",
+    )
+    result = run_recorded(config)
+    data = gzip.decompress((config.output / "states.bin.gz").read_bytes())
+    frame_size = HEADER.size + NAME_BYTES + STATE_FIELDS * 8
+    assert len(data) == 3 * frame_size
+    headers = [HEADER.unpack_from(data, offset) for offset in range(0, len(data), frame_size)]
+    assert [header[6] for header in headers] == [1, 4, result.steps]
+    assert headers[-1][5] == 1
+    decisions = list(csv.DictReader((config.output / "AI-decisions.csv").open()))
+    assert len(decisions) == 3
+    assert float(decisions[-1]["time_s"]) == pytest.approx(result.simulated_seconds)
+    assert decisions[-1]["failure"] == "timeout"
+
+
+def test_side_clearance_does_not_mistake_a_diagonal_single_file_for_overlap(
+    mcts_bank: Bank, positions_observation: Observation
+) -> None:
+    car = replace(positions_observation.ego, heading=positions_observation.ego.heading + 0.4)
+    other = positions_observation.opponents[0]
+    other = replace(
+        other,
+        state=replace(
+            other.state,
+            x=car.x + 7 * math.cos(car.heading),
+            y=car.y + 7 * math.sin(car.heading),
+        ),
+    )
+    _, own_lane = mcts_bank.project(car.x, car.y)
+    _, other_lane = mcts_bank.project(other.state.x, other.state.y)
+    assert abs(other_lane - own_lane) > 2
+    driver = MCTSDriver(mcts_bank, Options(), 7)
+    driver.update_progress(replace(positions_observation, ego=car, opponents=(other,)))
+    assert not driver.clearance.spaces

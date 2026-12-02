@@ -1,0 +1,587 @@
+{
+  "scope": "Execution-side lateral clearance guard; first human re-test pending",
+  "method": {
+    "corridor_separation_m": 3,
+    "overlap_longitudinal_margin_m": 8,
+    "approach_horizon_s": 1,
+    "release_s": 1,
+    "line_changes_blocked_during_reservation": true,
+    "nominal_rollout_geometry_unchanged": true,
+    "no_new_planner_actions": true,
+    "replay_source": "First human contact at 164.29166666666666 s",
+    "replay_limitations": "Human x/y are interpolated from 30 Hz telemetry; body heading is inferred from velocity with +/-0.2 rad variants. After the recorded contact, a two-second lane-holding braking continuation is synthetic. Native AI physics follows the reference line without MCTS to isolate execution geometry.",
+    "replay_timing_offsets_s": [
+      -0.1,
+      0,
+      0.1
+    ],
+    "racing_controls": "Contemporaneous matched baseline seeds 7 and 19. Seed 41 is an additional protected run without a contemporaneous control."
+  },
+  "replay_variations": [
+    {
+      "enabled": false,
+      "time_offset": -0.1,
+      "heading_offset": -0.2,
+      "contact_time": null,
+      "minimum_distance": 10.059368695250939,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.09050434804521501,
+      "control_max_ms": 0.213841994991526,
+      "reference_pose_error_m": 0.10508296681248656
+    },
+    {
+      "enabled": true,
+      "time_offset": -0.1,
+      "heading_offset": -0.2,
+      "contact_time": null,
+      "minimum_distance": 7.3237794569771335,
+      "maximum_correction": 4.114005930413222,
+      "on_track": true,
+      "control_p99_ms": 0.18980187945999208,
+      "control_max_ms": 0.2395169867668301,
+      "reference_pose_error_m": 4.59580869365798
+    },
+    {
+      "enabled": false,
+      "time_offset": -0.1,
+      "heading_offset": 0,
+      "contact_time": null,
+      "minimum_distance": 10.059368695250939,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.08992939372546972,
+      "control_max_ms": 0.17240899614989758,
+      "reference_pose_error_m": 0.10508296681248656
+    },
+    {
+      "enabled": true,
+      "time_offset": -0.1,
+      "heading_offset": 0,
+      "contact_time": null,
+      "minimum_distance": 7.3237794569771335,
+      "maximum_correction": 4.114005930413222,
+      "on_track": true,
+      "control_p99_ms": 0.19201259128749376,
+      "control_max_ms": 0.26048600557260215,
+      "reference_pose_error_m": 4.59580869365798
+    },
+    {
+      "enabled": false,
+      "time_offset": -0.1,
+      "heading_offset": 0.2,
+      "contact_time": null,
+      "minimum_distance": 10.059368695250939,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.0950193195603788,
+      "control_max_ms": 0.15983398770913482,
+      "reference_pose_error_m": 0.10508296681248656
+    },
+    {
+      "enabled": true,
+      "time_offset": -0.1,
+      "heading_offset": 0.2,
+      "contact_time": null,
+      "minimum_distance": 7.3237794569771335,
+      "maximum_correction": 4.114005930413222,
+      "on_track": true,
+      "control_p99_ms": 0.1829714607447386,
+      "control_max_ms": 0.23616099497303367,
+      "reference_pose_error_m": 4.59580869365798
+    },
+    {
+      "enabled": false,
+      "time_offset": 0,
+      "heading_offset": -0.2,
+      "contact_time": 164.2679155796727,
+      "minimum_distance": 4.375533232684296,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.09573050891049208,
+      "control_max_ms": 0.2254110004287213,
+      "reference_pose_error_m": 0.10508296681248656
+    },
+    {
+      "enabled": true,
+      "time_offset": 0,
+      "heading_offset": -0.2,
+      "contact_time": null,
+      "minimum_distance": 4.390303145683809,
+      "maximum_correction": 4.0888056528136545,
+      "on_track": true,
+      "control_p99_ms": 0.21172479726374155,
+      "control_max_ms": 0.2632379764690995,
+      "reference_pose_error_m": 6.00010162363218
+    },
+    {
+      "enabled": false,
+      "time_offset": 0,
+      "heading_offset": 0,
+      "contact_time": 164.32624891300603,
+      "minimum_distance": 4.375533232684296,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.09494579397141933,
+      "control_max_ms": 0.15237100888043642,
+      "reference_pose_error_m": 0.10508296681248656
+    },
+    {
+      "enabled": true,
+      "time_offset": 0,
+      "heading_offset": 0,
+      "contact_time": null,
+      "minimum_distance": 4.390303145683809,
+      "maximum_correction": 4.0888056528136545,
+      "on_track": true,
+      "control_p99_ms": 0.20886877202428877,
+      "control_max_ms": 0.24846100131981075,
+      "reference_pose_error_m": 6.00010162363218
+    },
+    {
+      "enabled": false,
+      "time_offset": 0,
+      "heading_offset": 0.2,
+      "contact_time": null,
+      "minimum_distance": 4.375533232684296,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.0934458407573402,
+      "control_max_ms": 0.16933801816776395,
+      "reference_pose_error_m": 0.10508296681248656
+    },
+    {
+      "enabled": true,
+      "time_offset": 0,
+      "heading_offset": 0.2,
+      "contact_time": null,
+      "minimum_distance": 4.390303145683809,
+      "maximum_correction": 4.0888056528136545,
+      "on_track": true,
+      "control_p99_ms": 0.2119342307560146,
+      "control_max_ms": 0.25962101062759757,
+      "reference_pose_error_m": 6.00010162363218
+    },
+    {
+      "enabled": false,
+      "time_offset": 0.1,
+      "heading_offset": -0.2,
+      "contact_time": null,
+      "minimum_distance": 6.004532424190447,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.10479973978362979,
+      "control_max_ms": 0.1461810024920851,
+      "reference_pose_error_m": 4.385511187061382
+    },
+    {
+      "enabled": true,
+      "time_offset": 0.1,
+      "heading_offset": -0.2,
+      "contact_time": null,
+      "minimum_distance": 3.8335493552384374,
+      "maximum_correction": 3.989264388844709,
+      "on_track": true,
+      "control_p99_ms": 0.20922763855196536,
+      "control_max_ms": 0.24944799952208996,
+      "reference_pose_error_m": 6.815383828992807
+    },
+    {
+      "enabled": false,
+      "time_offset": 0.1,
+      "heading_offset": 0,
+      "contact_time": null,
+      "minimum_distance": 6.004532424190447,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.10112535557709634,
+      "control_max_ms": 0.16861699987202883,
+      "reference_pose_error_m": 4.385511187061382
+    },
+    {
+      "enabled": true,
+      "time_offset": 0.1,
+      "heading_offset": 0,
+      "contact_time": null,
+      "minimum_distance": 3.8335493552384374,
+      "maximum_correction": 3.989264388844709,
+      "on_track": true,
+      "control_p99_ms": 0.2394689212087542,
+      "control_max_ms": 0.5690629768650979,
+      "reference_pose_error_m": 6.815383828992807
+    },
+    {
+      "enabled": false,
+      "time_offset": 0.1,
+      "heading_offset": 0.2,
+      "contact_time": null,
+      "minimum_distance": 6.004532424190447,
+      "maximum_correction": 0.0,
+      "on_track": true,
+      "control_p99_ms": 0.11762442183680832,
+      "control_max_ms": 0.1571429893374443,
+      "reference_pose_error_m": 4.385511187061382
+    },
+    {
+      "enabled": true,
+      "time_offset": 0.1,
+      "heading_offset": 0.2,
+      "contact_time": null,
+      "minimum_distance": 3.8335493552384374,
+      "maximum_correction": 3.989264388844709,
+      "on_track": true,
+      "control_p99_ms": 0.2324106264859438,
+      "control_max_ms": 0.2707120147533715,
+      "reference_pose_error_m": 6.815383828992807
+    }
+  ],
+  "racing_controls": [
+    {
+      "variant": "clearance disabled",
+      "seed": 7,
+      "cars": 2,
+      "laps": 3,
+      "trajectories": 50,
+      "logical_actions": 100,
+      "horizon_seconds": 12.0,
+      "planning_step_seconds": 0.5,
+      "iteration_limit": 16,
+      "budget_ms": 0,
+      "normal_speed_kmh": 320,
+      "boost_speed_kmh": 352,
+      "normal_speed_penalty_kmh": 30,
+      "finished": 2,
+      "clean_passes": 4,
+      "contacts": 0,
+      "failures": {},
+      "lap_times_s": {
+        "car-1": [
+          101.1906378810686,
+          97.23831544072559,
+          96.16347633850549
+        ],
+        "car-2": [
+          100.00430813056818,
+          96.58567938829253,
+          97.12123065254524
+        ]
+      },
+      "tick_p99_ms": 6.062958303373308,
+      "tick_max_ms": 12.590516009368002,
+      "decision_p99_ms": 5.424843339999999,
+      "decision_max_ms": 11.395921,
+      "all_laps_valid": true,
+      "all_stints_valid": true,
+      "model_bytes": 4018176
+    },
+    {
+      "variant": "clearance disabled",
+      "seed": 19,
+      "cars": 2,
+      "laps": 3,
+      "trajectories": 50,
+      "logical_actions": 100,
+      "horizon_seconds": 12.0,
+      "planning_step_seconds": 0.5,
+      "iteration_limit": 16,
+      "budget_ms": 0,
+      "normal_speed_kmh": 320,
+      "boost_speed_kmh": 352,
+      "normal_speed_penalty_kmh": 30,
+      "finished": 2,
+      "clean_passes": 2,
+      "contacts": 0,
+      "failures": {},
+      "lap_times_s": {
+        "car-1": [
+          101.43871575249463,
+          96.87270970698893,
+          96.72655761479736
+        ],
+        "car-2": [
+          100.72212872794418,
+          95.75038919835804,
+          97.39164045757141
+        ]
+      },
+      "tick_p99_ms": 6.253970483667217,
+      "tick_max_ms": 18.683686008444056,
+      "decision_p99_ms": 5.583736460000002,
+      "decision_max_ms": 17.216511,
+      "all_laps_valid": true,
+      "all_stints_valid": true,
+      "model_bytes": 4018176
+    }
+  ],
+  "protected_races": [
+    {
+      "variant": "clearance enabled",
+      "seed": 7,
+      "cars": 2,
+      "laps": 3,
+      "trajectories": 50,
+      "logical_actions": 100,
+      "horizon_seconds": 12.0,
+      "planning_step_seconds": 0.5,
+      "iteration_limit": 16,
+      "budget_ms": 0,
+      "normal_speed_kmh": 320,
+      "boost_speed_kmh": 352,
+      "normal_speed_penalty_kmh": 30,
+      "finished": 2,
+      "clean_passes": 6,
+      "contacts": 0,
+      "failures": {},
+      "lap_times_s": {
+        "car-1": [
+          102.49215863005001,
+          99.06340351662006,
+          96.6601475468849
+        ],
+        "car-2": [
+          101.31589014737204,
+          98.36851359143525,
+          97.34820647068875
+        ]
+      },
+      "tick_p99_ms": 6.113609835738316,
+      "tick_max_ms": 10.714244999689981,
+      "decision_p99_ms": 5.45750468,
+      "decision_max_ms": 9.397196,
+      "all_laps_valid": true,
+      "all_stints_valid": true,
+      "model_bytes": 4018176
+    },
+    {
+      "variant": "clearance enabled",
+      "seed": 19,
+      "cars": 2,
+      "laps": 3,
+      "trajectories": 50,
+      "logical_actions": 100,
+      "horizon_seconds": 12.0,
+      "planning_step_seconds": 0.5,
+      "iteration_limit": 16,
+      "budget_ms": 0,
+      "normal_speed_kmh": 320,
+      "boost_speed_kmh": 352,
+      "normal_speed_penalty_kmh": 30,
+      "finished": 2,
+      "clean_passes": 4,
+      "contacts": 0,
+      "failures": {},
+      "lap_times_s": {
+        "car-1": [
+          100.9893787462931,
+          96.54575929321557,
+          95.98333703043554
+        ],
+        "car-2": [
+          99.81448229080443,
+          96.54596567288084,
+          95.98648927395833
+        ]
+      },
+      "tick_p99_ms": 6.218387017725036,
+      "tick_max_ms": 7.634809997398406,
+      "decision_p99_ms": 5.6062584499999994,
+      "decision_max_ms": 6.836062,
+      "all_laps_valid": true,
+      "all_stints_valid": true,
+      "model_bytes": 4018176
+    },
+    {
+      "variant": "clearance enabled",
+      "seed": 41,
+      "cars": 2,
+      "laps": 3,
+      "trajectories": 50,
+      "logical_actions": 100,
+      "horizon_seconds": 12.0,
+      "planning_step_seconds": 0.5,
+      "iteration_limit": 16,
+      "budget_ms": 0,
+      "normal_speed_kmh": 320,
+      "boost_speed_kmh": 352,
+      "normal_speed_penalty_kmh": 30,
+      "finished": 2,
+      "clean_passes": 9,
+      "contacts": 0,
+      "failures": {},
+      "lap_times_s": {
+        "car-1": [
+          102.6492835686476,
+          99.74026448365412,
+          97.9380838900796
+        ],
+        "car-2": [
+          100.81127278342004,
+          99.68568421428218,
+          97.98915590314111
+        ]
+      },
+      "tick_p99_ms": 11.220908843388317,
+      "tick_max_ms": 12.540371011709794,
+      "decision_p99_ms": 5.5652346700000015,
+      "decision_max_ms": 10.347835,
+      "all_laps_valid": true,
+      "all_stints_valid": true,
+      "model_bytes": 4018176
+    }
+  ],
+  "human_pace_proxy": {
+    "config": {
+      "racers": [
+        {
+          "name": "proxy",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "line": null,
+          "parameters": {
+            "line": "/home/darksca/worktrees/CS238-Final-Project/fix/side-by-side-clearance/Content/Data/silverstone.ffline",
+            "trajectories": 50,
+            "initial_line": 0,
+            "decision_seconds": 0.1,
+            "horizon_seconds": 6.0,
+            "planning_step_seconds": 0.1,
+            "iterations": 16,
+            "budget_ms": 0.0,
+            "opponent_switch_rate": 0.15,
+            "exploration": 3.0,
+            "pass_reward": 2.0,
+            "loss_penalty": 1.0,
+            "collision_penalty": 500.0,
+            "switch_cost": 0.8,
+            "normal_speed_kmh": 310.0,
+            "boost_speed_kmh": 310.0,
+            "normal_speed_penalty_kmh": 0.0,
+            "boost_distance_m": 500.0,
+            "passing_prior": false,
+            "planning": false,
+            "side_clearance": true,
+            "synchronized": false
+          }
+        },
+        {
+          "name": "AI",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "line": null,
+          "parameters": {
+            "line": "/home/darksca/worktrees/CS238-Final-Project/fix/side-by-side-clearance/Content/Data/silverstone.ffline",
+            "trajectories": 50,
+            "initial_line": 0,
+            "decision_seconds": 0.1,
+            "horizon_seconds": 12.0,
+            "planning_step_seconds": 0.5,
+            "iterations": 16,
+            "budget_ms": 4.0,
+            "opponent_switch_rate": 0.15,
+            "exploration": 3.0,
+            "pass_reward": 2.0,
+            "loss_penalty": 0.75,
+            "collision_penalty": 500.0,
+            "switch_cost": 0.8,
+            "normal_speed_kmh": 300.0,
+            "boost_speed_kmh": 300.0,
+            "normal_speed_penalty_kmh": 0.0,
+            "boost_distance_m": 500.0,
+            "passing_prior": false,
+            "planning": true,
+            "side_clearance": true,
+            "synchronized": false
+          }
+        }
+      ],
+      "laps": 3,
+      "mode": "headless",
+      "seed": 7,
+      "seconds": 540.0,
+      "output": "/home/darksca/worktrees/CS238-Final-Project/fix/side-by-side-clearance/Build/online-mcts/human-proxy",
+      "data": "/home/darksca/worktrees/CS238-Final-Project/fix/side-by-side-clearance/Content/Data",
+      "collisions": "dnf",
+      "fail_on_invalid": false,
+      "opponent_range": 10000.0,
+      "follow": "proxy",
+      "telemetry": true,
+      "wait_for_human": false
+    },
+    "result": {
+      "seed": 7,
+      "steps": 31668,
+      "simulated_seconds": 263.9,
+      "reason": "finished",
+      "racers": [
+        {
+          "name": "proxy",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "laps": [
+            {
+              "seconds": 89.67077539609419,
+              "valid": true
+            },
+            {
+              "seconds": 84.99997028012892,
+              "valid": true
+            },
+            {
+              "seconds": 85.00002440810309,
+              "valid": true
+            }
+          ],
+          "finished": true,
+          "failure": "",
+          "elapsed_seconds": 259.675,
+          "distance_metres": 17673.354040653445,
+          "contact_count": 0
+        },
+        {
+          "name": "AI",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "laps": [
+            {
+              "seconds": 89.96814884191014,
+              "valid": true
+            },
+            {
+              "seconds": 86.20012211502211,
+              "valid": true
+            },
+            {
+              "seconds": 86.20073961693902,
+              "valid": true
+            }
+          ],
+          "finished": true,
+          "failure": "",
+          "elapsed_seconds": 263.9,
+          "distance_metres": 17680.388787150383,
+          "contact_count": 0
+        }
+      ]
+    },
+    "resources": {
+      "peak_python_resident_kib": 64948,
+      "wall_seconds_including_wait_and_pause": 12.937424749979982,
+      "simulated_seconds": 263.9,
+      "simulation_compute_seconds": 12.396526884200284,
+      "live_update_target_ms": 33.333333333333336,
+      "compute_frame_ms": {
+        "count": 7917,
+        "p50": 1.0291349899489433,
+        "p99": 5.458693726686761,
+        "max": 5.914047011174262,
+        "over_50_ms": 0
+      }
+    }
+  },
+  "validation": "make python-check: mypy, Ruff, 114 tests passed",
+  "resources": {
+    "additional_experiment_storage_bytes": 4768825344,
+    "sampled_machine_memory_peak_bytes": 5918244864
+  },
+  "native_hashes": {
+    "libphysics.so": "d222e79effa2b3dfaddf0aa215b0dad0951cdbe53872ad39f7206695d492104e",
+    "libmcts.so": "8c081f37f326a96eb8af0d13c1ec82e8d68a92904d9a5290cedaa1d29cc1e3b0"
+  },
+  "fixture_sha256": "9f6e21ac378f9dda7a1c556881a2576cc62b764c6e6de586b4f65226bffb2396",
+  "development_checks": "An earlier guard stalled in two development races. It was rejected; the final guard uses physical lateral separation and a non-deadlocking fallback. Those development outcomes are excluded from protected_races."
+}
