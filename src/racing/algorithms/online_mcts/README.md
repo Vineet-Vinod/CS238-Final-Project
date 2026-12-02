@@ -263,3 +263,34 @@ Every staggered run matches the original native-state/action/line trace exactly 
 `make python-check` passes mypy, Ruff and all 100 tests. Sampled total machine memory peaked at 6.59 GB; process RSS remained below 99 MB. Additional experiment storage is 4.762 GB. Both limits remain satisfied.
 
 [`performance_results.json`](performance_results.json) preserves timings, protocol, resource measurements and trace/library hashes. See the [CPU performance report](http://darkmac:1516/cs238-mcts-performance.html).
+
+
+## Drive against one AI
+
+The human-race launcher starts one human car and one MCTS opponent, seven metres behind. Both cars wait for at least 10% human throttle before physics starts. Press P to pause and Esc to exit. Startup waiting and pauses are excluded from live update interval statistics. The AI uses a 4 ms soft search budget to leave time for presentation; complete search panels can exceed that deadline.
+
+The default AI target cap is 300 km/h in both speed modes, with no blanket corner-speed penalty. Solo calibration produced 86.20 s clean flying laps at 300 km/h, 84.00 s at 320 and 89.19 s at 280. First laps from a standing start are slower. Equal caps disable the pace advantage of the boost mode for this first human test.
+
+Run from the worktree with a compatible existing Unreal package at `Binaries/Package`:
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race \
+  .venv/bin/python -m racing.algorithms.online_mcts.human --cap-kmh 300
+```
+
+Change `--cap-kmh` for another pace, `--budget-ms` for another soft planning budget, and `--laps` for stint length. Each invocation chooses a new output directory under `Build/online-mcts`. The packaged simulator and its assets are unchanged.
+
+A three-lap headless proxy at roughly 85 s pace and the 300 km/h AI both finished with valid laps and no contact. The AI retained 86.20 s flying laps with its 4 ms budget. Simulation compute p99/max was 5.44/6.19 ms per four physics steps, corresponding to the 30 Hz live state-update interval. This excludes Unreal and human input and does not establish live smoothness or safety against human driving.
+
+Sessions save `timings.csv` with simulation time, wall time, compute time and live update intervals, plus summary quantiles in `resources.json`. Vehicle telemetry and lap results use the existing session files. A 30 Hz state exchange is separate from Unreal rendering FPS. Long intervals can cause input and vehicle-motion lag even when the viewer keeps rendering.
+
+The launcher checks combined experiment storage once per second and stops at 4.8 GB, preserving headroom below the 5 GB limit. Run it inside the existing memory guard. [`human_results.json`](human_results.json) preserves the solo and proxy configurations and results; the first human drive is reported below.
+
+
+The first live human drive retired both cars after contact at 164.292 s on lap two. The AI completed one valid 92.09 s standing-start lap; the human completed one invalid 94.06 s lap. No car completed the stint. Before contact, the human drew alongside and braked while the AI path converged laterally. The final CSV sample, 0.017 s before retirement, places the AI 3.87 m ahead along the track, with 2.29 m lane separation. That sample is not the exact contact pose.
+
+Live compute p99/max was 8.94/12.07 ms per 30 Hz update. Actual update-interval p99/max was 47.68/68.82 ms, with 23 intervals above 50 ms out of 4928. This separates modest solver cost from update jitter; Unreal rendering FPS was not measured.
+
+The immediate execution shield skips opponents beside or behind, so it does not enforce side-by-side corner room. The current live telemetry does not retain trajectory IDs or search decisions, and cannot determine whether the convergence was a new line switch or continued tracking. A future safety change needs to cover both cases, with decision logging to diagnose the chosen path. The first human race therefore establishes a working live setup and exposes a clearance failure, rather than demonstrating safe racing.
+
+See the [human-race calibration and first-drive report](http://darkmac:1516/cs238-human-ai-ready.html).

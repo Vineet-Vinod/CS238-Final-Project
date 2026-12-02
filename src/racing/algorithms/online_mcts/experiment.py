@@ -76,6 +76,7 @@ def check_storage() -> None:
         "continuous-mpc",
         "mcts-passing-prior",
         "mcts-ten-car-grid",
+        "human-mcts",
     ]
     experiment_root = ROOT.parents[1] / "experiment"
     paths = [str(ROOT)] + [
@@ -83,6 +84,9 @@ def check_storage() -> None:
         for name in names
         if (experiment_root / name).exists() and experiment_root / name != ROOT
     ]
+    parallel_root = ROOT.parents[1] / "perf/mcts-parallel"
+    if parallel_root.exists() and parallel_root != ROOT:
+        paths.append(str(parallel_root))
     usage = subprocess.check_output(["du", "-s", "-B1", *paths], text=True)
     additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
     if additional >= 4_800_000_000:

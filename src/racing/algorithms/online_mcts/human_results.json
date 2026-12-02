@@ -1,0 +1,483 @@
+{
+  "scope": "Solo speed-cap calibration and one-planner headless proxy. Live human performance is not measured by these runs.",
+  "calibration": {
+    "physics_sha256": "d222e79effa2b3dfaddf0aa215b0dad0951cdbe53872ad39f7206695d492104e",
+    "planner_sha256": "8c081f37f326a96eb8af0d13c1ec82e8d68a92904d9a5290cedaa1d29cc1e3b0",
+    "runs": [
+      {
+        "cap_kmh": 320,
+        "options": {
+          "line": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data/silverstone.ffline",
+          "trajectories": 50,
+          "initial_line": 0,
+          "decision_seconds": 0.1,
+          "horizon_seconds": 12.0,
+          "planning_step_seconds": 0.5,
+          "iterations": 16,
+          "budget_ms": 0.0,
+          "opponent_switch_rate": 0.15,
+          "exploration": 3.0,
+          "pass_reward": 2.0,
+          "loss_penalty": 0.75,
+          "collision_penalty": 500.0,
+          "switch_cost": 0.8,
+          "normal_speed_kmh": 320.0,
+          "boost_speed_kmh": 320.0,
+          "normal_speed_penalty_kmh": 0.0,
+          "boost_distance_m": 500.0,
+          "passing_prior": false,
+          "planning": true,
+          "synchronized": false
+        },
+        "wall_seconds": 5.2536109299981035,
+        "race": {
+          "seed": 7,
+          "steps": 30823,
+          "simulated_seconds": 256.85833333333335,
+          "reason": "finished",
+          "racers": [
+            {
+              "name": "AI",
+              "algorithm": "racing.algorithms.online_mcts:make_driver",
+              "laps": [
+                {
+                  "seconds": 88.85077429063907,
+                  "valid": true
+                },
+                {
+                  "seconds": 84.00248500115448,
+                  "valid": true
+                },
+                {
+                  "seconds": 84.00235583322589,
+                  "valid": true
+                }
+              ],
+              "finished": true,
+              "failure": "",
+              "elapsed_seconds": 256.85833333333335,
+              "distance_metres": 17673.230917797424,
+              "contact_count": 0
+            }
+          ]
+        },
+        "frame_p99_ms": 2.896796684945002,
+        "frame_max_ms": 11.653419031063095,
+        "decision_p99_ms": 5.698228660000001,
+        "decision_max_ms": 10.507593
+      },
+      {
+        "cap_kmh": 300,
+        "options": {
+          "line": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data/silverstone.ffline",
+          "trajectories": 50,
+          "initial_line": 0,
+          "decision_seconds": 0.1,
+          "horizon_seconds": 12.0,
+          "planning_step_seconds": 0.5,
+          "iterations": 16,
+          "budget_ms": 0.0,
+          "opponent_switch_rate": 0.15,
+          "exploration": 3.0,
+          "pass_reward": 2.0,
+          "loss_penalty": 0.75,
+          "collision_penalty": 500.0,
+          "switch_cost": 0.8,
+          "normal_speed_kmh": 300.0,
+          "boost_speed_kmh": 300.0,
+          "normal_speed_penalty_kmh": 0.0,
+          "boost_distance_m": 500.0,
+          "passing_prior": false,
+          "planning": true,
+          "synchronized": false
+        },
+        "wall_seconds": 5.013789510005154,
+        "race": {
+          "seed": 7,
+          "steps": 31573,
+          "simulated_seconds": 263.10833333333335,
+          "reason": "finished",
+          "racers": [
+            {
+              "name": "AI",
+              "algorithm": "racing.algorithms.online_mcts:make_driver",
+              "laps": [
+                {
+                  "seconds": 90.70228493747086,
+                  "valid": true
+                },
+                {
+                  "seconds": 86.20092941701269,
+                  "valid": true
+                },
+                {
+                  "seconds": 86.20159235729115,
+                  "valid": true
+                }
+              ],
+              "finished": true,
+              "failure": "",
+              "elapsed_seconds": 263.10833333333335,
+              "distance_metres": 17673.284047276713,
+              "contact_count": 0
+            }
+          ]
+        },
+        "frame_p99_ms": 2.828410832444206,
+        "frame_max_ms": 8.897646010154858,
+        "decision_p99_ms": 2.819765199999999,
+        "decision_max_ms": 8.192730000000001
+      },
+      {
+        "cap_kmh": 280,
+        "options": {
+          "line": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data/silverstone.ffline",
+          "trajectories": 50,
+          "initial_line": 0,
+          "decision_seconds": 0.1,
+          "horizon_seconds": 12.0,
+          "planning_step_seconds": 0.5,
+          "iterations": 16,
+          "budget_ms": 0.0,
+          "opponent_switch_rate": 0.15,
+          "exploration": 3.0,
+          "pass_reward": 2.0,
+          "loss_penalty": 0.75,
+          "collision_penalty": 500.0,
+          "switch_cost": 0.8,
+          "normal_speed_kmh": 280.0,
+          "boost_speed_kmh": 280.0,
+          "normal_speed_penalty_kmh": 0.0,
+          "boost_distance_m": 500.0,
+          "passing_prior": false,
+          "planning": true,
+          "synchronized": false
+        },
+        "wall_seconds": 5.045618600008311,
+        "race": {
+          "seed": 7,
+          "steps": 32611,
+          "simulated_seconds": 271.7583333333333,
+          "reason": "finished",
+          "racers": [
+            {
+              "name": "AI",
+              "algorithm": "racing.algorithms.online_mcts:make_driver",
+              "laps": [
+                {
+                  "seconds": 93.36223422464434,
+                  "valid": true
+                },
+                {
+                  "seconds": 89.19596375727441,
+                  "valid": true
+                },
+                {
+                  "seconds": 89.19346142550954,
+                  "valid": true
+                }
+              ],
+              "finished": true,
+              "failure": "",
+              "elapsed_seconds": 271.7583333333333,
+              "distance_metres": 17673.50803703163,
+              "contact_count": 0
+            }
+          ]
+        },
+        "frame_p99_ms": 2.7030704019125547,
+        "frame_max_ms": 3.0779060325585306,
+        "decision_p99_ms": 2.60547164,
+        "decision_max_ms": 2.779985
+      }
+    ]
+  },
+  "proxy_config": {
+    "racers": [
+      {
+        "name": "proxy",
+        "algorithm": "racing.algorithms.online_mcts:make_driver",
+        "line": null,
+        "parameters": {
+          "line": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data/silverstone.ffline",
+          "trajectories": 50,
+          "initial_line": 0,
+          "decision_seconds": 0.1,
+          "horizon_seconds": 6.0,
+          "planning_step_seconds": 0.1,
+          "iterations": 16,
+          "budget_ms": 0.0,
+          "opponent_switch_rate": 0.15,
+          "exploration": 3.0,
+          "pass_reward": 2.0,
+          "loss_penalty": 1.0,
+          "collision_penalty": 500.0,
+          "switch_cost": 0.8,
+          "normal_speed_kmh": 310.0,
+          "boost_speed_kmh": 310.0,
+          "normal_speed_penalty_kmh": 0.0,
+          "boost_distance_m": 500.0,
+          "passing_prior": false,
+          "planning": false,
+          "synchronized": false
+        }
+      },
+      {
+        "name": "AI",
+        "algorithm": "racing.algorithms.online_mcts:make_driver",
+        "line": null,
+        "parameters": {
+          "line": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data/silverstone.ffline",
+          "trajectories": 50,
+          "initial_line": 0,
+          "decision_seconds": 0.1,
+          "horizon_seconds": 12.0,
+          "planning_step_seconds": 0.5,
+          "iterations": 16,
+          "budget_ms": 4.0,
+          "opponent_switch_rate": 0.15,
+          "exploration": 3.0,
+          "pass_reward": 2.0,
+          "loss_penalty": 0.75,
+          "collision_penalty": 500.0,
+          "switch_cost": 0.8,
+          "normal_speed_kmh": 300.0,
+          "boost_speed_kmh": 300.0,
+          "normal_speed_penalty_kmh": 0.0,
+          "boost_distance_m": 500.0,
+          "passing_prior": false,
+          "planning": true,
+          "synchronized": false
+        }
+      }
+    ],
+    "laps": 3,
+    "mode": "headless",
+    "seed": 7,
+    "seconds": 540.0,
+    "output": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Build/online-mcts/human-proxy",
+    "data": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data",
+    "collisions": "dnf",
+    "fail_on_invalid": false,
+    "opponent_range": 10000.0,
+    "follow": "proxy",
+    "telemetry": true,
+    "wait_for_human": false
+  },
+  "proxy_result": {
+    "seed": 7,
+    "steps": 31668,
+    "simulated_seconds": 263.9,
+    "reason": "finished",
+    "racers": [
+      {
+        "name": "proxy",
+        "algorithm": "racing.algorithms.online_mcts:make_driver",
+        "laps": [
+          {
+            "seconds": 89.67077539609419,
+            "valid": true
+          },
+          {
+            "seconds": 84.99997028012892,
+            "valid": true
+          },
+          {
+            "seconds": 85.00002440810309,
+            "valid": true
+          }
+        ],
+        "finished": true,
+        "failure": "",
+        "elapsed_seconds": 259.675,
+        "distance_metres": 17673.354040653445,
+        "contact_count": 0
+      },
+      {
+        "name": "AI",
+        "algorithm": "racing.algorithms.online_mcts:make_driver",
+        "laps": [
+          {
+            "seconds": 89.96814884191014,
+            "valid": true
+          },
+          {
+            "seconds": 86.20012211502211,
+            "valid": true
+          },
+          {
+            "seconds": 86.20073961693902,
+            "valid": true
+          }
+        ],
+        "finished": true,
+        "failure": "",
+        "elapsed_seconds": 263.9,
+        "distance_metres": 17680.388787150383,
+        "contact_count": 0
+      }
+    ]
+  },
+  "proxy_resources": {
+    "peak_python_resident_kib": 65088,
+    "wall_seconds_including_wait_and_pause": 12.437061303004157,
+    "simulated_seconds": 263.9,
+    "simulation_compute_seconds": 12.20885852968786,
+    "live_update_target_ms": 33.333333333333336,
+    "compute_frame_ms": {
+      "count": 7917,
+      "p50": 1.007473998470232,
+      "p99": 5.444707270944492,
+      "max": 6.193768000230193,
+      "over_50_ms": 0
+    }
+  },
+  "live_defaults": {
+    "cars": 2,
+    "human_cars": 1,
+    "AI_cap_kmh": 300,
+    "AI_boost_cap_kmh": 300,
+    "normal_speed_penalty_kmh": 0,
+    "budget_ms": 4,
+    "laps": 3,
+    "wait_for_throttle": true,
+    "state_updates_hz": 30
+  },
+  "live_status": "First human drive ended in contact on lap two; both cars retired",
+  "validation": "make python-check: mypy, Ruff and all 101 tests passed",
+  "additional_storage_bytes": 4722757632,
+  "first_human_drive": {
+    "config": {
+      "racers": [
+        {
+          "name": "human",
+          "algorithm": "human",
+          "line": null,
+          "parameters": {}
+        },
+        {
+          "name": "AI",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "line": null,
+          "parameters": {
+            "line": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data/silverstone.ffline",
+            "trajectories": 50,
+            "initial_line": 0,
+            "decision_seconds": 0.1,
+            "horizon_seconds": 12.0,
+            "planning_step_seconds": 0.5,
+            "iterations": 16,
+            "budget_ms": 4.0,
+            "opponent_switch_rate": 0.15,
+            "exploration": 3.0,
+            "pass_reward": 2.0,
+            "loss_penalty": 0.75,
+            "collision_penalty": 500.0,
+            "switch_cost": 0.8,
+            "normal_speed_kmh": 300.0,
+            "boost_speed_kmh": 300.0,
+            "normal_speed_penalty_kmh": 0.0,
+            "boost_distance_m": 500.0,
+            "passing_prior": false,
+            "planning": true,
+            "synchronized": false
+          }
+        }
+      ],
+      "laps": 3,
+      "mode": "live",
+      "seed": 7,
+      "seconds": 540.0,
+      "output": "Build/online-mcts/human-first-drive",
+      "data": "/home/darksca/worktrees/CS238-Final-Project/experiment/human-mcts/Content/Data",
+      "collisions": "dnf",
+      "fail_on_invalid": false,
+      "opponent_range": 10000.0,
+      "follow": "human",
+      "telemetry": true,
+      "wait_for_human": true
+    },
+    "result": {
+      "seed": 7,
+      "steps": 19715,
+      "simulated_seconds": 164.29166666666666,
+      "reason": "finished",
+      "racers": [
+        {
+          "name": "human",
+          "algorithm": "human",
+          "laps": [
+            {
+              "seconds": 94.06213965740012,
+              "valid": false
+            }
+          ],
+          "finished": false,
+          "failure": "car_contact",
+          "elapsed_seconds": 164.29166666666666,
+          "distance_metres": 10752.737550617196,
+          "contact_count": 1
+        },
+        {
+          "name": "AI",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "laps": [
+            {
+              "seconds": 92.08921962969877,
+              "valid": true
+            }
+          ],
+          "finished": false,
+          "failure": "car_contact",
+          "elapsed_seconds": 164.29166666666666,
+          "distance_metres": 10763.89501953125,
+          "contact_count": 1
+        }
+      ]
+    },
+    "resources": {
+      "peak_python_resident_kib": 64312,
+      "wall_seconds_including_wait_and_pause": 181.5061965130153,
+      "simulated_seconds": 164.29166666666666,
+      "simulation_compute_seconds": 15.834943089721492,
+      "live_update_target_ms": 33.333333333333336,
+      "compute_frame_ms": {
+        "count": 4929,
+        "p50": 2.5944900407921523,
+        "p99": 8.938047540141271,
+        "max": 12.068564014043659,
+        "over_50_ms": 0
+      },
+      "live_update_interval_ms": {
+        "count": 4928,
+        "p50": 33.33288448629901,
+        "p99": 47.681556331226574,
+        "max": 68.82274302188307,
+        "over_50_ms": 23
+      }
+    },
+    "artifact_sha256": {
+      "human.csv": "ce4aab102ed62b35d3322c6449396dd137b3434ce627b102fda07cf8f39c0803",
+      "AI.csv": "3877986eb3bc14b1572001821828415c9f715eb0cf367df1ea400708a98beaa0",
+      "timings.csv": "5238a4c5f0f2bb1ddc27add91e14229ce194f01293d6218507c3f5e0f47863ad",
+      "results.json": "0fa0281a614229a88c8a378f1247dc92f12ca9825e315a89fed6bc449f8e1af0",
+      "resources.json": "f8f5a27fe4fadb2082974ba1e7b2a7b86dcd48af7023f32d7b2db14e7ef6e6e2"
+    },
+    "interpretation": [
+      "Contact occurred at 164.29166666666666 simulated seconds while the cars were alongside in a corner.",
+      "The immediate execution shield only limits speed for opponents ahead. It does not establish side-by-side clearance.",
+      "Trajectory IDs and decisions are not logged by this live runner, so the trace does not identify a deliberate line switch versus following an existing trajectory.",
+      "Live compute timings exclude renderer cost, and render FPS was not measured."
+    ],
+    "last_logged_sample": {
+      "time_s": 164.275,
+      "AI_station_m": 4864.611328125,
+      "human_station_m": 4860.74072265625,
+      "AI_lane_m": 2.821560130399816,
+      "human_lane_m": 5.1083997838637405,
+      "AI_speed_kmh": 281.61448759191177,
+      "human_speed_kmh": 221.1444192325368,
+      "centre_distance_m": 4.455694338891686
+    }
+  }
+}

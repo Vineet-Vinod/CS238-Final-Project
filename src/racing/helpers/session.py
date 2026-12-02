@@ -1,12 +1,15 @@
 import argparse
 import csv
+import json
 import resource
 import signal
+import time
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 from types import FrameType
 
+import numpy as np
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig, RaceResult
@@ -54,6 +57,17 @@ def run_session(config: RaceConfig) -> RaceResult:
             live = stack.enter_context(LiveSession(config)) if config.mode == "live" else None
             human = next((racer.name for racer in config.racers if racer.algorithm == "human"), None)
             actions: dict[str, Action] = {}
+            waiting = config.wait_for_human
+            compute_frames: list[float] = []
+            live_intervals: list[float] = []
+            frame_compute_ms = 0.0
+            last_live_update: float | None = None
+            began_session = time.perf_counter()
+            timing_stream = stack.enter_context((output / "timings.csv").open("w", newline=""))
+            timing_writer = csv.writer(timing_stream)
+            timing_writer.writerow(
+                ["simulation_seconds", "wall_seconds", "compute_ms", "live_update_interval_ms"]
+            )
             while not environment.done and not stopped:
                 if live and environment.steps % 4 == 0:
                     try:
@@ -61,12 +75,39 @@ def run_session(config: RaceConfig) -> RaceResult:
                     except (ConnectionError, OSError):
                         environment.reason = "viewer_closed"
                         break
-                    if controls.paused:
+                    now = time.perf_counter()
+                    if controls.paused or (waiting and controls.throttle < 0.1):
+                        last_live_update = None
                         continue
+                    waiting = False
+                    interval = (now - last_live_update) * 1000 if last_live_update is not None else 0.0
+                    if last_live_update is not None:
+                        live_intervals.append(interval)
+                    last_live_update = now
+                    timing_writer.writerow(
+                        [environment.steps / 120, now - began_session, frame_compute_ms, interval]
+                    )
+                    frame_compute_ms = 0.0
+                    if environment.steps % 120 == 0:
+                        timing_stream.flush()
                     if human:
                         actions = {human: Action(controls.steer, controls.throttle, controls.brake,
                                                  controls.automatic, controls.shift_up, controls.shift_down)}
+                began_step = time.perf_counter()
                 environment.step(actions)
+                frame_compute_ms += (time.perf_counter() - began_step) * 1000
+                if environment.steps % 4 == 0:
+                    compute_frames.append(frame_compute_ms)
+                    if live is None:
+                        timing_writer.writerow(
+                            [
+                                environment.steps / 120,
+                                time.perf_counter() - began_session,
+                                frame_compute_ms,
+                                0.0,
+                            ]
+                        )
+                        frame_compute_ms = 0.0
                 if writers and (environment.steps - 1) % 4 == 0:
                     for index, writer in enumerate(writers):
                         writer.writerow(telemetry_row(environment, index))
@@ -80,10 +121,30 @@ def run_session(config: RaceConfig) -> RaceResult:
                     live.exchange(environment)
                 except (ConnectionError, OSError):
                     pass
+            if environment.steps % 4:
+                compute_frames.append(frame_compute_ms)
             result = environment.result()
             atomic_write(output / "results.json", result.model_dump_json(indent=2) + "\n")
-            atomic_write(output / "resources.json", '{"peak_python_resident_kib": ' + str(
-                resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) + '}\n')
+            resources: dict[str, JsonValue] = {
+                "peak_python_resident_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+                "wall_seconds_including_wait_and_pause": time.perf_counter() - began_session,
+                "simulated_seconds": result.simulated_seconds,
+                "simulation_compute_seconds": sum(compute_frames) / 1000,
+                "live_update_target_ms": 1000 / 30,
+            }
+            for name, samples in (
+                ("compute_frame_ms", compute_frames),
+                ("live_update_interval_ms", live_intervals),
+            ):
+                if samples:
+                    resources[name] = {
+                        "count": len(samples),
+                        "p50": float(np.percentile(samples, 50)),
+                        "p99": float(np.percentile(samples, 99)),
+                        "max": max(samples),
+                        "over_50_ms": sum(value > 50 for value in samples),
+                    }
+            atomic_write(output / "resources.json", json.dumps(resources, indent=2) + "\n")
             return result
     finally:
         signal.signal(signal.SIGINT, old_int)

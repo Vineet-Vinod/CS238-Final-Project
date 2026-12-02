@@ -34,6 +34,7 @@ class RaceConfig(BaseModel):
     opponent_range: float = Field(default=200, gt=0, le=10000)
     follow: str | None = None
     telemetry: bool = True
+    wait_for_human: bool = False
 
     @model_validator(mode="after")
     def validate_race(self) -> Self:
@@ -42,6 +43,8 @@ class RaceConfig(BaseModel):
         if len(names) != len(set(names)):
             raise ValueError("Racer names must be unique")
         humans = [racer.name for racer in self.racers if racer.algorithm == "human"]
+        if self.wait_for_human and not humans:
+            raise ValueError("Waiting for human input requires a human racer")
         if len(humans) > 1:
             raise ValueError("Only one local human is supported")
         if humans and self.mode != "live":

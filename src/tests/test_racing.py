@@ -1,3 +1,4 @@
+import json
 import math
 import socket
 import struct
@@ -220,3 +221,69 @@ def test_live_protocol_and_fragmented_messages() -> None:
         decode_input(INPUT.pack(0, 0, 0, 2, 0, 0, 0))
     with pytest.raises(ValidationError):
         decode_input(INPUT.pack(math.nan, 0, 0, 1, 0, 0, 0))
+
+
+def test_human_start_gate_and_pause_preserve_controls_and_timing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+
+    from racing.helpers import session
+    from racing.helpers.config import HumanInput
+    from racing.helpers.racing_dataclasses import Action, Observation
+
+    config = RaceConfig(
+        mode="live", wait_for_human=True, seconds=0.1, output=tmp_path / "human",
+        racers=(DriverConfig(name="human", algorithm="human"), DriverConfig(name="AI", algorithm="brake")),
+    )
+    exchanges: list[int] = []
+    actions: list[Action] = []
+    clock = [0.0]
+    controls = (
+        (5.0, 0.0, False, False),
+        (5.0, 1.0, True, False),
+        (1 / 30, 1.0, False, True),
+        (100.0, 1.0, True, False),
+        (1 / 30, 1.0, False, False),
+        (1 / 30, 1.0, False, False),
+        (1 / 30, 1.0, False, False),
+    )
+
+    class ScriptedLive:
+        def exchange(self, environment: RaceEnvironment) -> HumanInput:
+            delay, throttle, paused, shift_up = controls[len(exchanges)]
+            exchanges.append(environment.steps)
+            clock[0] += delay
+            return HumanInput(
+                steer=0.2, throttle=throttle, brake=0, automatic=False,
+                shift_up=shift_up, shift_down=False, paused=paused,
+            )
+
+    @contextmanager
+    def live(config: RaceConfig) -> Iterator[ScriptedLive]:
+        yield ScriptedLive()
+
+    original_step = RaceEnvironment.step
+
+    def step(environment: RaceEnvironment, supplied: dict[str, Action] | None = None) -> dict[str, Observation]:
+        assert supplied is not None
+        actions.append(supplied["human"])
+        return original_step(environment, supplied)
+
+    monkeypatch.setattr(session, "LiveSession", live)
+    monkeypatch.setattr(time, "perf_counter", lambda: clock[0])
+    monkeypatch.setattr(RaceEnvironment, "step", step)
+    result = run_session(config)
+    assert result.steps == 12
+    assert exchanges == [0, 0, 0, 4, 4, 8, 12]
+    assert len(actions) == 12
+    assert all(action.throttle == 1 and action.steer == 0.2 for action in actions)
+    assert actions[0].shift_up and not any(action.shift_up for action in actions[1:])
+    resources = json.loads((config.output / "resources.json").read_text())
+    assert resources["compute_frame_ms"]["count"] == 3
+    assert resources["live_update_interval_ms"]["count"] == 1
+    assert resources["live_update_interval_ms"]["max"] == pytest.approx(1000 / 30)
+    with pytest.raises(ValidationError, match="requires a human"):
+        RaceConfig(wait_for_human=True)
