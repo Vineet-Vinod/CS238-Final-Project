@@ -1,4 +1,5 @@
 import math
+import time
 from contextlib import AbstractContextManager, ExitStack
 from types import TracebackType
 from typing import Self
@@ -12,6 +13,7 @@ from racing.helpers.racing_dataclasses import (
     Opponent,
     PolicyContext,
     Racer,
+    StepTimings,
     TrackPoint,
 )
 from racing.helpers.simulator import Simulator
@@ -48,6 +50,7 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
         self.racers: list[Racer] = []
         self.track: tuple[TrackPoint, ...] = ()
         self.steps = 0
+        self.last_timing = StepTimings()
         self.reason = "running"
         self._closed = False
         try:
@@ -115,11 +118,16 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
             raise RuntimeError("Environment is closed")
         if self.done:
             raise RuntimeError("Episode has ended; reset before stepping")
+        began_step, began_cpu = time.perf_counter(), time.thread_time()
+        timing = StepTimings()
         supplied = actions or {}
         unknown = supplied.keys() - {racer.name for racer in self.racers}
         if unknown:
             raise ValueError(f"Unknown racers in actions: {sorted(unknown)}")
+        began = time.perf_counter()
         observations = self.observations()
+        timing.observations_ms += (time.perf_counter() - began) * 1000
+        began = time.perf_counter()
         controls: dict[str, Action] = {}
         for racer in self.racers:
             if racer.failure or racer.finished:
@@ -130,11 +138,15 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
             if not isinstance(control, Action):
                 raise TypeError(f"{racer.name}: act must return an Action")
             controls[racer.name] = control
+        timing.controllers_ms = (time.perf_counter() - began) * 1000
         for racer in self.racers:
             if racer.name not in controls:
                 continue
             previous = racer.state
+            began = time.perf_counter()
             racer.state = racer.simulator.step(controls[racer.name])
+            timing.physics_ms += (time.perf_counter() - began) * 1000
+            began = time.perf_counter()
             state = racer.state
             movement = (state.progress - previous.progress + state.lap_length / 2) % state.lap_length
             movement -= state.lap_length / 2
@@ -163,6 +175,8 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
                 racer.failure = "stalled"
             if racer.failure:
                 racer.failure_station = state.progress
+            timing.bookkeeping_ms += (time.perf_counter() - began) * 1000
+        began = time.perf_counter()
         if self.config.collisions == "dnf":
             active = [racer for racer in self.racers if not racer.finished and not racer.failure]
             for i, first in enumerate(active):
@@ -172,6 +186,8 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
                             racer.contacts += 1
                             racer.failure = "car_contact"
                             racer.failure_station = racer.state.progress
+        timing.contacts_ms = (time.perf_counter() - began) * 1000
+        began = time.perf_counter()
         for racer in self.racers:
             if not racer.failure and len(racer.laps) >= self.config.laps:
                 racer.finished = True
@@ -184,7 +200,14 @@ class RaceEnvironment(AbstractContextManager["RaceEnvironment"]):
                 if not racer.finished and not racer.failure:
                     racer.failure = "timeout"
                     racer.failure_station = racer.state.progress
-        return self.observations()
+        timing.bookkeeping_ms += (time.perf_counter() - began) * 1000
+        began = time.perf_counter()
+        result = self.observations()
+        timing.observations_ms += (time.perf_counter() - began) * 1000
+        timing.wall_ms = (time.perf_counter() - began_step) * 1000
+        timing.cpu_ms = (time.thread_time() - began_cpu) * 1000
+        self.last_timing = timing
+        return result
 
     def result(self) -> RaceResult:
         return RaceResult(seed=self.config.seed, steps=self.steps, simulated_seconds=self.steps * DT,

@@ -254,6 +254,10 @@ def test_human_start_gate_and_pause_preserve_controls_and_timing(
     )
 
     class ScriptedLive:
+        from racing.helpers.racing_dataclasses import ExchangeTimings
+
+        last_timing = ExchangeTimings()
+
         def exchange(self, environment: RaceEnvironment) -> HumanInput:
             delay, throttle, paused, shift_up = controls[len(exchanges)]
             exchanges.append(environment.steps)
@@ -289,3 +293,63 @@ def test_human_start_gate_and_pause_preserve_controls_and_timing(
     assert resources["live_update_interval_ms"]["max"] == pytest.approx(1000 / 30)
     with pytest.raises(ValidationError, match="requires a human"):
         RaceConfig(wait_for_human=True)
+
+
+def test_send_pacer_absorbs_work_and_rebases_after_a_missed_frame(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    from racing.helpers.live import FramePacer
+
+    clock = [0.0]
+    sleeps: list[float] = []
+
+    def sleep(delay: float) -> None:
+        sleeps.append(delay)
+        clock[0] += delay
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", sleep)
+    pacer = FramePacer()
+    assert pacer.wait() == (0.0, 0.0)
+    clock[0] += 0.010
+    delay, late = pacer.wait()
+    assert delay == pytest.approx((1 / 30 - 0.010) * 1000)
+    assert late == pytest.approx(0)
+    clock[0] += 0.120
+    delay, late = pacer.wait()
+    assert delay == 0
+    assert late > 33
+    delay, late = pacer.wait()
+    assert delay == pytest.approx(1000 / 30)
+    assert late == pytest.approx(0)
+    assert all(value > 0 for value in sleeps)
+
+
+def test_gc_monitor_records_collections_and_restores_callbacks() -> None:
+    import gc
+
+    from racing.helpers.timing import monitor_gc
+
+    before = list(gc.callbacks)
+    with monitor_gc() as timings:
+        cycle: list[object] = []
+        cycle.append(cycle)
+        del cycle
+        gc.collect(2)
+        assert timings.collections >= 1
+        assert timings.generation_two >= 1
+        assert timings.elapsed_ms >= 0
+    assert gc.callbacks == before
+
+
+def test_environment_timings_cover_work_without_changing_state() -> None:
+    config = RaceConfig(racers=(DriverConfig(name="car", algorithm="brake"),))
+    with RaceEnvironment(config) as environment:
+        environment.step()
+        timing = environment.last_timing
+        parts = (timing.observations_ms, timing.controllers_ms, timing.physics_ms,
+                 timing.bookkeeping_ms, timing.contacts_ms)
+        assert all(value >= 0 for value in parts)
+        assert timing.wall_ms >= sum(parts)
+        assert timing.cpu_ms >= 0
+        assert environment.racers[0].state.speed == 0

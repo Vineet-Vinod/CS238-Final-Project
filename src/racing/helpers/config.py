@@ -35,6 +35,9 @@ class RaceConfig(BaseModel):
     follow: str | None = None
     telemetry: bool = True
     wait_for_human: bool = False
+    live_pacing: Literal["reply", "send"] = "send"
+    render_fps: int = Field(default=30, ge=30, le=120)
+    unreal_csv_frames: int = Field(default=0, ge=0, le=3600)
 
     @model_validator(mode="after")
     def validate_race(self) -> Self:

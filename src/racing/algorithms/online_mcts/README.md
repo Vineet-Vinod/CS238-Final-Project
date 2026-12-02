@@ -319,3 +319,31 @@ All eighteen guarded car-laps were valid, with no stalls. These runs use the pre
 Human sessions now save AI-decisions.csv with selected and actual line IDs, active reservations and target corrections. Compressed states.bin.gz stores the existing native bridge packets at 30 Hz and at exact retirement/finish transitions, including the final poses. This supports subsequent diagnosis without guessing the path or body heading.
 
 make python-check passes mypy, Ruff and all 114 tests. Source simulator code, assets and native library hashes are unchanged. clearance_results.json preserves the controls, replay variations, configurations and resource measurements. See the [clearance-fix report](http://darkmac:1516/cs238-side-clearance.html). A new human drive is still needed to assess the corrected behavior interactively.
+
+## Live frame pacing
+
+Live sessions now cap Unreal rendering at 30 FPS, matching the existing 30 Hz state exchange. Physics remains at 120 Hz. The resolution stays at 1600 by 900, with the same graphics settings and AI policy. Sends use an absolute deadline before socket transmission, so controller and recording work consume the interval before the next send. A stall longer than one frame resets the deadline rather than producing a catch-up burst.
+
+Two 60-second controls and a 90-second repeat used an automated 310 km/h proxy against the usual 300 km/h MCTS opponent. Recording and the resource guards were enabled. The first ten simulated seconds are excluded below. These are intervals between received viewer replies, not display scanout or human input latency.
+
+| Configuration | Samples | Reply interval p99, ms | Maximum, ms | Above 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Original pacing, 60 FPS, control 1 | 1500 | 57.92 | 69.07 | 112 |
+| Original pacing, 60 FPS, control 2 | 1500 | 62.29 | 76.36 | 131 |
+| Send pacing, 60 FPS | 1500 | 61.19 | 69.46 | 152 |
+| Send pacing, 30 FPS | 1500 | 33.70 | 33.96 | 0 |
+| Send pacing, 30 FPS, 90-second repeat | 2400 | 34.07 | 53.94 | 1 |
+
+Changing send pacing alone did not improve the tails. Separate Unreal CSV captures found average GPU work of 21.74 ms at the 60 FPS cap, above the 16.67 ms frame budget. At the 30 FPS cap, measured frame time averaged 33.34 ms with a 34.95 ms p99. This supports rendering pressure and asynchronous exchange timing as causes of the observed jitter. It does not explain every possible hitch.
+
+The repeat's compute p99/max was 9.71/12.14 ms per four physics steps. Controller p99 was 8.21 ms, native physics 2.10 ms, and recording 1.00 ms. Python GC stayed below 0.63 ms. The original human race's isolated 128 ms interval did not reproduce. Both controls and both retained candidate runs reached the same 298.91 km/h AI peak. The AI cap and soft planning budget remain unchanged.
+
+`timings.csv` now splits observation construction, controller work, native physics, lap/contact bookkeeping, recording, telemetry, packet encoding, socket send/receive, pacing, deadline lateness and Python GC. Compute and recording also record main-thread CPU time. GC overlaps those stages; it must not be added to their total. `timing_write_previous_ms` belongs to the preceding row. `send_interval_ms` and `reply_interval_ms` measure the actual exchange cadence; the older `live_update_interval_ms` includes pacing after a reply in the original mode. Summary quantiles and rendering configuration are saved in `resources.json`.
+
+`RaceConfig.live_pacing="reply"` and `render_fps=60` reproduce the original configuration. Defaults are `"send"` and `30`. Set `unreal_csv_frames` to a positive frame count to capture built-in engine timings under `Build/Saved/Profiling/CSV`. Engine profiling carries overhead and was disabled in the retained comparisons.
+
+[`pacing_results.json`](pacing_results.json) preserves complete configurations, timing quantiles and artifact hashes, including the rejected viewer-alignment variant and separate engine captures. The configurations can be rerun through `run_recorded` after updating their output, data and line paths to the current worktree. Keep the storage-monitor thread and run inside `tools/unreal.sh race`, with `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1`, as the human launcher does.
+
+These short, single-seed proxy tests support the 30 FPS default. Another human drive is needed to assess steering feel. See the [live pacing report](http://darkmac:1516/cs238-live-pacing.html).
+
+`make python-check` passes mypy, Ruff and all 117 tests. Sampled machine memory peaked at 7.31 GB, and added experiment storage was 4.553 GB after validation. Both limits remain satisfied.

@@ -151,3 +151,33 @@ class Racer:
     failure_station: float = 0.0
     last_progress: float = 0.0
     stalled_steps: int = 0
+
+
+@dataclass
+class StepTimings:
+    observations_ms: float = 0.0
+    controllers_ms: float = 0.0
+    physics_ms: float = 0.0
+    bookkeeping_ms: float = 0.0
+    contacts_ms: float = 0.0
+    wall_ms: float = 0.0
+    cpu_ms: float = 0.0
+
+
+@dataclass
+class ExchangeTimings:
+    packet_ms: float = 0.0
+    send_ms: float = 0.0
+    receive_ms: float = 0.0
+    decode_ms: float = 0.0
+    pace_ms: float = 0.0
+    lateness_ms: float = 0.0
+    send_interval_ms: float = 0.0
+    reply_interval_ms: float = 0.0
+
+
+@dataclass
+class GCTimings:
+    elapsed_ms: float = 0.0
+    collections: int = 0
+    generation_two: int = 0

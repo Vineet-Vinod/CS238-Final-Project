@@ -17,8 +17,9 @@ from racing.helpers.config import ROOT, DriverConfig, RaceConfig, RaceResult
 from racing.helpers.environment import RaceEnvironment
 from racing.helpers.files import atomic_write
 from racing.helpers.live import LiveSession
-from racing.helpers.racing_dataclasses import Action
+from racing.helpers.racing_dataclasses import Action, ExchangeTimings
 from racing.helpers.telemetry import TELEMETRY_HEADER, telemetry_row
+from racing.helpers.timing import monitor_gc
 
 
 class Arguments(argparse.Namespace):
@@ -68,9 +69,44 @@ def run_session(
             began_session = time.perf_counter()
             timing_stream = stack.enter_context((output / "timings.csv").open("w", newline=""))
             timing_writer = csv.writer(timing_stream)
-            timing_writer.writerow(
-                ["simulation_seconds", "wall_seconds", "compute_ms", "live_update_interval_ms"]
+            phase_names = (
+                "observations_ms", "controllers_ms", "physics_ms", "bookkeeping_ms", "contacts_ms",
+                "compute_cpu_ms", "recording_ms", "recording_cpu_ms", "telemetry_ms",
+                "timing_write_previous_ms", "packet_ms", "send_ms", "receive_ms", "decode_ms",
+                "pace_ms", "deadline_lateness_ms", "send_interval_ms", "reply_interval_ms",
+                "gc_ms", "gc_collections", "gc_generation_two",
             )
+            timing_writer.writerow(["simulation_seconds", "wall_seconds", "compute_ms", "live_update_interval_ms", *phase_names])
+            phase_samples: dict[str, list[float]] = {name: [] for name in phase_names}
+            work = {name: 0.0 for name in phase_names[:9]}
+            previous_write_ms = 0.0
+            gc_stats = stack.enter_context(monitor_gc())
+            last_gc_ms = gc_stats.elapsed_ms
+            last_gc_count = gc_stats.collections
+            last_gc_two = gc_stats.generation_two
+
+            def log_frame(interval: float, exchange: ExchangeTimings) -> None:
+                nonlocal previous_write_ms, last_gc_ms, last_gc_count, last_gc_two
+                values = (
+                    work["observations_ms"], work["controllers_ms"], work["physics_ms"],
+                    work["bookkeeping_ms"], work["contacts_ms"], work["compute_cpu_ms"],
+                    work["recording_ms"], work["recording_cpu_ms"], work["telemetry_ms"], previous_write_ms,
+                    exchange.packet_ms, exchange.send_ms, exchange.receive_ms, exchange.decode_ms,
+                    exchange.pace_ms, exchange.lateness_ms, exchange.send_interval_ms, exchange.reply_interval_ms,
+                    gc_stats.elapsed_ms - last_gc_ms, float(gc_stats.collections - last_gc_count),
+                    float(gc_stats.generation_two - last_gc_two),
+                )
+                last_gc_ms, last_gc_count, last_gc_two = gc_stats.elapsed_ms, gc_stats.collections, gc_stats.generation_two
+                for name, value in zip(phase_names, values, strict=True):
+                    phase_samples[name].append(value)
+                began_write = time.perf_counter()
+                timing_writer.writerow([environment.steps / 120, time.perf_counter() - began_session,
+                                        frame_compute_ms, interval, *values])
+                if environment.steps % 120 == 0:
+                    timing_stream.flush()
+                previous_write_ms = (time.perf_counter() - began_write) * 1000
+                for name in work:
+                    work[name] = 0.0
             while not environment.done and not stopped:
                 if live and environment.steps % 4 == 0:
                     try:
@@ -81,41 +117,43 @@ def run_session(
                     now = time.perf_counter()
                     if controls.paused or (waiting and controls.throttle < 0.1):
                         last_live_update = None
+                        last_gc_ms, last_gc_count, last_gc_two = gc_stats.elapsed_ms, gc_stats.collections, gc_stats.generation_two
                         continue
                     waiting = False
                     interval = (now - last_live_update) * 1000 if last_live_update is not None else 0.0
                     if last_live_update is not None:
                         live_intervals.append(interval)
                     last_live_update = now
-                    timing_writer.writerow(
-                        [environment.steps / 120, now - began_session, frame_compute_ms, interval]
-                    )
+                    log_frame(interval, live.last_timing)
                     frame_compute_ms = 0.0
-                    if environment.steps % 120 == 0:
-                        timing_stream.flush()
                     if human:
                         actions = {human: Action(controls.steer, controls.throttle, controls.brake,
                                                  controls.automatic, controls.shift_up, controls.shift_down)}
                 began_step = time.perf_counter()
                 environment.step(actions)
                 frame_compute_ms += (time.perf_counter() - began_step) * 1000
+                timing = environment.last_timing
+                work["observations_ms"] += timing.observations_ms
+                work["controllers_ms"] += timing.controllers_ms
+                work["physics_ms"] += timing.physics_ms
+                work["bookkeeping_ms"] += timing.bookkeeping_ms
+                work["contacts_ms"] += timing.contacts_ms
+                work["compute_cpu_ms"] += timing.cpu_ms
                 if on_step is not None:
+                    began_record, cpu_record = time.perf_counter(), time.thread_time()
                     on_step(environment)
+                    work["recording_ms"] += (time.perf_counter() - began_record) * 1000
+                    work["recording_cpu_ms"] += (time.thread_time() - cpu_record) * 1000
                 if environment.steps % 4 == 0:
                     compute_frames.append(frame_compute_ms)
                     if live is None:
-                        timing_writer.writerow(
-                            [
-                                environment.steps / 120,
-                                time.perf_counter() - began_session,
-                                frame_compute_ms,
-                                0.0,
-                            ]
-                        )
+                        log_frame(0.0, ExchangeTimings())
                         frame_compute_ms = 0.0
                 if writers and (environment.steps - 1) % 4 == 0:
+                    began_telemetry = time.perf_counter()
                     for index, writer in enumerate(writers):
                         writer.writerow(telemetry_row(environment, index))
+                    work["telemetry_ms"] += (time.perf_counter() - began_telemetry) * 1000
                 if human and human in actions:
                     action = actions[human]
                     actions[human] = Action(action.steer, action.throttle, action.brake, action.automatic)
@@ -149,6 +187,16 @@ def run_session(
                         "max": max(samples),
                         "over_50_ms": sum(value > 50 for value in samples),
                     }
+            stages: dict[str, JsonValue] = {}
+            for name, samples in phase_samples.items():
+                if samples:
+                    stages[name] = {
+                        "p50": float(np.percentile(samples, 50)), "p99": float(np.percentile(samples, 99)),
+                        "max": max(samples), "sum": sum(samples),
+                    }
+            resources["phases"] = stages
+            resources["live_pacing"] = config.live_pacing
+            resources["render_fps"] = config.render_fps
             atomic_write(output / "resources.json", json.dumps(resources, indent=2) + "\n")
             return result
     finally:

@@ -1,0 +1,1961 @@
+{
+  "protocol": {
+    "warmup_sim_seconds": 10,
+    "physics_hz": 120,
+    "exchange_hz": 30,
+    "resolution": [
+      1600,
+      900
+    ],
+    "base_commit": "8065ff8b40778a834e62522f1a45e985f408caff",
+    "seed": 7,
+    "description": "Serial live native proxy and MCTS opponent, same paths and pace. Recording and storage monitoring enabled. Main-thread wall/CPU and socket timing instrumented. No quota; one BLAS/OpenMP thread.",
+    "limitations": [
+      "Proxy observations, not human input latency or display scanout.",
+      "Short single-seed runs; rare original 128 ms compute event did not reproduce.",
+      "Time-budget search can change decisions between runs.",
+      "Startup asset load excluded with ten simulated seconds of warmup.",
+      "Engine CSV captures carry profiler overhead and are separate diagnostics.",
+      "Two runs stopped at the conservative 4.8 GB storage threshold and were excluded; generated dependency/type-check caches were cleared before resuming."
+    ]
+  },
+  "runs": [
+    {
+      "label": "reply-before",
+      "samples": 1500,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "live",
+        "seed": 7,
+        "seconds": 60.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Build/online-mcts/pacing-profile/reply-before",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": false,
+        "opponent_range": 10000.0,
+        "follow": "proxy",
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "reply"
+      },
+      "stages": {
+        "compute_ms": {
+          "p50": 3.118351480225101,
+          "p99": 9.841550025448669,
+          "maximum": 10.870402998989448,
+          "over_50": 0
+        },
+        "live_update_interval_ms": {
+          "p50": 33.33264100365341,
+          "p99": 39.48633242835058,
+          "maximum": 46.72856500837952,
+          "over_50": 0
+        },
+        "observations_ms": {
+          "p50": 0.1170929754152894,
+          "p99": 0.23876994149759403,
+          "maximum": 0.7581660465802997,
+          "over_50": 0
+        },
+        "controllers_ms": {
+          "p50": 1.8406125018373132,
+          "p99": 8.267385868821293,
+          "maximum": 9.00380199891515,
+          "over_50": 0
+        },
+        "physics_ms": {
+          "p50": 0.8030915050767362,
+          "p99": 1.7347391197108664,
+          "maximum": 2.1908529743086547,
+          "over_50": 0
+        },
+        "bookkeeping_ms": {
+          "p50": 0.14181902224663645,
+          "p99": 0.3136225481284782,
+          "maximum": 0.42667301022447646,
+          "over_50": 0
+        },
+        "contacts_ms": {
+          "p50": 0.017382000805810094,
+          "p99": 0.04746434366097673,
+          "maximum": 0.22913701832294464,
+          "over_50": 0
+        },
+        "compute_cpu_ms": {
+          "p50": 3.0578854999998573,
+          "p99": 9.770965189999847,
+          "maximum": 10.603370999999306,
+          "over_50": 0
+        },
+        "recording_ms": {
+          "p50": 0.08275051368400455,
+          "p99": 0.9454550067312084,
+          "maximum": 1.9976939947810024,
+          "over_50": 0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.08420099999995045,
+          "p99": 0.9223721900000825,
+          "maximum": 1.1314160000006623,
+          "over_50": 0
+        },
+        "telemetry_ms": {
+          "p50": 0.056554999900981784,
+          "p99": 0.1378808071603998,
+          "maximum": 0.30777198844589293,
+          "over_50": 0
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.0347460008924827,
+          "p99": 0.1353385145193897,
+          "maximum": 0.2989570202771574,
+          "over_50": 0
+        },
+        "packet_ms": {
+          "p50": 0.015489989891648293,
+          "p99": 0.05789966729935257,
+          "maximum": 0.18504098989069462,
+          "over_50": 0
+        },
+        "send_ms": {
+          "p50": 0.022046006051823497,
+          "p99": 0.06544213421875611,
+          "maximum": 0.20999301341362298,
+          "over_50": 0
+        },
+        "receive_ms": {
+          "p50": 11.760289984522387,
+          "p99": 34.22547157970257,
+          "maximum": 42.66842300421558,
+          "over_50": 0
+        },
+        "decode_ms": {
+          "p50": 0.06569200195372105,
+          "p99": 0.16117517341626808,
+          "maximum": 0.5479430255945772,
+          "over_50": 0
+        },
+        "pace_ms": {
+          "p50": 17.217168991919607,
+          "p99": 29.28855544072576,
+          "maximum": 30.500221997499466,
+          "over_50": 0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.0,
+          "p99": 6.2527343511465,
+          "maximum": 14.474497002083808,
+          "over_50": 0
+        },
+        "send_interval_ms": {
+          "p50": 33.38673050166108,
+          "p99": 40.69428848597454,
+          "maximum": 45.54746500798501,
+          "over_50": 0
+        },
+        "reply_interval_ms": {
+          "p50": 33.66111498326063,
+          "p99": 57.92465249047382,
+          "maximum": 69.07448300626129,
+          "over_50": 112
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.5935789959039539,
+          "over_50": 0
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.0,
+          "over_50": 0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.0,
+          "over_50": 0
+        }
+      },
+      "ai_max_kmh": 298.90670955882354,
+      "result": {
+        "seed": 7,
+        "steps": 7200,
+        "simulated_seconds": 60.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3788.0776385078207,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3693.610107421875,
+            "contact_count": 0
+          }
+        ]
+      },
+      "artifacts": {
+        "unreal-launch.log": "0f49589415c3da4d3843784351a0de1dc50b2ca040e83af8167f1d718ac06c67",
+        "AI-decisions.csv": "3b1696e9ffac9b16499601e8150e2ea584964b6fca5efb4ce884f4450c717780",
+        "timings.csv": "1863d971794ebc735bf0f909be3955f7915b10fab7f2ba223a379637272ee074",
+        "results.json": "e69747b5d437dc9818e1d86fbfbd438877c1891d4d771342bcbd164618f05bdb",
+        "config.json": "520bf725b29ba82bfcb8e212b20db7ed20c879d72cf02955959384fc89379d34",
+        "proxy.csv": "75a0455de6771436076b33dcfa0c970135d691b38e5f796c88a760f70cfd34f8",
+        "AI.csv": "c0328f1b4bd1906135e0a6f9729f307205b0ab0275fa2404b592d44fa2942ab0",
+        "states.bin.gz": "89136f351ec26492334070765903c68e16a720348bd19b49f5d54d983b04e870",
+        "unreal.log": "db60433cc03bc70117bd3ef37a3b4fe334c1780a28cc8f72ed0bd56d05798cb2",
+        "resources.json": "9c0af267ab7027a295e3b0425a9ce9f223449ebde2fdfc9f59fe2f3e03e6fd19"
+      }
+    },
+    {
+      "label": "send",
+      "samples": 1500,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "live",
+        "seed": 7,
+        "seconds": 60.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Build/online-mcts/pacing-profile/send",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": false,
+        "opponent_range": 10000.0,
+        "follow": "proxy",
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send"
+      },
+      "stages": {
+        "compute_ms": {
+          "p50": 3.6798149958485737,
+          "p99": 9.77433149178978,
+          "maximum": 10.926915041636676,
+          "over_50": 0
+        },
+        "live_update_interval_ms": {
+          "p50": 31.98128248914145,
+          "p99": 61.231386314320844,
+          "maximum": 69.45606900262646,
+          "over_50": 155
+        },
+        "observations_ms": {
+          "p50": 0.13568750000558794,
+          "p99": 0.23803196818334976,
+          "maximum": 0.9365350124426186,
+          "over_50": 0
+        },
+        "controllers_ms": {
+          "p50": 2.1607409726129845,
+          "p99": 8.408880897623021,
+          "maximum": 9.298140008468181,
+          "over_50": 0
+        },
+        "physics_ms": {
+          "p50": 0.9222780208801851,
+          "p99": 1.7195724512566812,
+          "maximum": 4.946704983012751,
+          "over_50": 0
+        },
+        "bookkeeping_ms": {
+          "p50": 0.1705159666016698,
+          "p99": 0.32716515590436757,
+          "maximum": 0.5945769953541458,
+          "over_50": 0
+        },
+        "contacts_ms": {
+          "p50": 0.019537023035809398,
+          "p99": 0.042652004049159586,
+          "maximum": 0.10673102224245667,
+          "over_50": 0
+        },
+        "compute_cpu_ms": {
+          "p50": 3.6231165000009113,
+          "p99": 9.713448050002551,
+          "maximum": 10.716747000000026,
+          "over_50": 0
+        },
+        "recording_ms": {
+          "p50": 0.0866330083226785,
+          "p99": 0.8818660772521979,
+          "maximum": 1.2018039706163108,
+          "over_50": 0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.08829350000105762,
+          "p99": 0.8844210699994369,
+          "maximum": 1.1573949999998945,
+          "over_50": 0
+        },
+        "telemetry_ms": {
+          "p50": 0.06586348172277212,
+          "p99": 0.16037052322644738,
+          "maximum": 0.47082698438316584,
+          "over_50": 0
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.043762498535215855,
+          "p99": 0.19124386628391216,
+          "maximum": 0.3204540116712451,
+          "over_50": 0
+        },
+        "packet_ms": {
+          "p50": 0.01561948738526553,
+          "p99": 0.047599221579730504,
+          "maximum": 0.174717977643013,
+          "over_50": 0
+        },
+        "send_ms": {
+          "p50": 0.024327004211954772,
+          "p99": 0.0706198762054555,
+          "maximum": 0.11848300346173346,
+          "over_50": 0
+        },
+        "receive_ms": {
+          "p50": 12.891156002297066,
+          "p99": 36.23376252944581,
+          "maximum": 44.49595001642592,
+          "over_50": 0
+        },
+        "decode_ms": {
+          "p50": 0.0684449914842844,
+          "p99": 0.1806122247944586,
+          "maximum": 0.32780200126580894,
+          "over_50": 0
+        },
+        "pace_ms": {
+          "p50": 15.272306496626697,
+          "p99": 29.291502964915708,
+          "maximum": 30.258219019742683,
+          "over_50": 0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.10399210441391915,
+          "p99": 7.9181904427241525,
+          "maximum": 15.443850250449032,
+          "over_50": 0
+        },
+        "send_interval_ms": {
+          "p50": 33.332907492876984,
+          "p99": 41.05633313767612,
+          "maximum": 48.66236698580906,
+          "over_50": 0
+        },
+        "reply_interval_ms": {
+          "p50": 31.937111489241943,
+          "p99": 61.18509307765635,
+          "maximum": 69.46365401381627,
+          "over_50": 152
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.7847000088077039,
+          "over_50": 0
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.0,
+          "over_50": 0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.0,
+          "over_50": 0
+        }
+      },
+      "ai_max_kmh": 298.90670955882354,
+      "result": {
+        "seed": 7,
+        "steps": 7200,
+        "simulated_seconds": 60.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3788.0776385078207,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3693.610107421875,
+            "contact_count": 0
+          }
+        ]
+      },
+      "artifacts": {
+        "unreal-launch.log": "5aca2be82b2d7b55ee13ab68189fcb31db6b63b6fad6322390b86fcc4dab2fc6",
+        "AI-decisions.csv": "916897e8fe00ddeb9ce84b0466f3656624b4669c673f9fe35ce0fe5f1dfc4f3c",
+        "timings.csv": "703988e49b06d1ad37dc52ae8c22292dc493fd13c2db52c8d0e0b784db124d7e",
+        "results.json": "e69747b5d437dc9818e1d86fbfbd438877c1891d4d771342bcbd164618f05bdb",
+        "config.json": "361472fdd527b5e2f144c9103c71a5e8eb790e3f081c80bbd2020a35435060ba",
+        "proxy.csv": "75a0455de6771436076b33dcfa0c970135d691b38e5f796c88a760f70cfd34f8",
+        "AI.csv": "c0328f1b4bd1906135e0a6f9729f307205b0ab0275fa2404b592d44fa2942ab0",
+        "states.bin.gz": "89136f351ec26492334070765903c68e16a720348bd19b49f5d54d983b04e870",
+        "unreal.log": "f123ce707faa3bb004d0a725afaa3cd4303f5cf1f93cab5ed961f3e023c26469",
+        "resources.json": "1dface7a1544afe1bd844d2d92b5edcee23cf4b5362bfbacc0f4c5fc6e8f8124"
+      }
+    },
+    {
+      "label": "reply-after",
+      "samples": 1500,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "live",
+        "seed": 7,
+        "seconds": 60.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Build/online-mcts/pacing-profile/reply-after",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": false,
+        "opponent_range": 10000.0,
+        "follow": "proxy",
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "reply"
+      },
+      "stages": {
+        "compute_ms": {
+          "p50": 3.442994988290593,
+          "p99": 10.487566172669176,
+          "maximum": 17.648809007368982,
+          "over_50": 0
+        },
+        "live_update_interval_ms": {
+          "p50": 33.333465515170246,
+          "p99": 47.198551312903874,
+          "maximum": 74.41246000234969,
+          "over_50": 9
+        },
+        "observations_ms": {
+          "p50": 0.12948448420502245,
+          "p99": 0.3029140006401576,
+          "maximum": 1.4828480198048055,
+          "over_50": 0
+        },
+        "controllers_ms": {
+          "p50": 2.0420474756974727,
+          "p99": 8.5633031904581,
+          "maximum": 10.05167094990611,
+          "over_50": 0
+        },
+        "physics_ms": {
+          "p50": 0.8526270394213498,
+          "p99": 2.144000915577635,
+          "maximum": 6.334406993119046,
+          "over_50": 0
+        },
+        "bookkeeping_ms": {
+          "p50": 0.1535179471829906,
+          "p99": 0.41760919819353143,
+          "maximum": 0.8001970127224922,
+          "over_50": 0
+        },
+        "contacts_ms": {
+          "p50": 0.01849049294833094,
+          "p99": 0.04940251761581749,
+          "maximum": 0.1780920138116926,
+          "over_50": 0
+        },
+        "compute_cpu_ms": {
+          "p50": 3.3662200000019737,
+          "p99": 10.357366089996844,
+          "maximum": 13.010762999996928,
+          "over_50": 0
+        },
+        "recording_ms": {
+          "p50": 0.08628901559859514,
+          "p99": 0.9418972913408652,
+          "maximum": 1.3727539917454123,
+          "over_50": 0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.08750200000307018,
+          "p99": 0.9458589499959658,
+          "maximum": 1.3859190000040655,
+          "over_50": 0
+        },
+        "telemetry_ms": {
+          "p50": 0.06028100324328989,
+          "p99": 0.14851517567876715,
+          "maximum": 0.3941520117223263,
+          "over_50": 0
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.04178049857728183,
+          "p99": 0.16618871188256884,
+          "maximum": 0.3164350055158138,
+          "over_50": 0
+        },
+        "packet_ms": {
+          "p50": 0.01661798160057515,
+          "p99": 0.06250353035284206,
+          "maximum": 0.1878269831649959,
+          "over_50": 0
+        },
+        "send_ms": {
+          "p50": 0.02309400588274002,
+          "p99": 0.06572780228452754,
+          "maximum": 0.13476898311637342,
+          "over_50": 0
+        },
+        "receive_ms": {
+          "p50": 13.30076000886038,
+          "p99": 39.9004161672201,
+          "maximum": 68.40171301155351,
+          "over_50": 4
+        },
+        "decode_ms": {
+          "p50": 0.0697759969625622,
+          "p99": 0.1902079576393589,
+          "maximum": 0.36357599310576916,
+          "over_50": 0
+        },
+        "pace_ms": {
+          "p50": 14.740415994310752,
+          "p99": 28.917640947038308,
+          "maximum": 30.45739099616185,
+          "over_50": 0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.0,
+          "p99": 24.80123296554665,
+          "maximum": 61.25785398762673,
+          "over_50": 1
+        },
+        "send_interval_ms": {
+          "p50": 33.452550997026265,
+          "p99": 48.57047074154252,
+          "maximum": 86.79185298387893,
+          "over_50": 12
+        },
+        "reply_interval_ms": {
+          "p50": 32.322544502676465,
+          "p99": 62.28670967277139,
+          "maximum": 76.35927200317383,
+          "over_50": 131
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.851181015605107,
+          "over_50": 0
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.0,
+          "over_50": 0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.0,
+          "over_50": 0
+        }
+      },
+      "ai_max_kmh": 298.90670955882354,
+      "result": {
+        "seed": 7,
+        "steps": 7200,
+        "simulated_seconds": 60.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3788.0776385078207,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3693.610107421875,
+            "contact_count": 0
+          }
+        ]
+      },
+      "artifacts": {
+        "unreal-launch.log": "1336b87a52505798b438b7e2bd5de2a0d0aed5bd682eceea51e3d7fcb3ff7f21",
+        "AI-decisions.csv": "9abbd47127d665bb284b0b9730b2a8946312468928a930cb221a8938d4f89e37",
+        "timings.csv": "b96751f9f041429acbc9fe3d7c05ccbca0f971986f3818a345dc1b5892a04f19",
+        "results.json": "e69747b5d437dc9818e1d86fbfbd438877c1891d4d771342bcbd164618f05bdb",
+        "config.json": "7a3c261e4ed4fc5a21341c47a43ed34d6e125d07d908aa4318b8931c91bf7a56",
+        "proxy.csv": "75a0455de6771436076b33dcfa0c970135d691b38e5f796c88a760f70cfd34f8",
+        "AI.csv": "c0328f1b4bd1906135e0a6f9729f307205b0ab0275fa2404b592d44fa2942ab0",
+        "states.bin.gz": "89136f351ec26492334070765903c68e16a720348bd19b49f5d54d983b04e870",
+        "unreal.log": "3e39a8479cf10b18e21663e044748d22d3ad6192d183a4dcded8ed79061966ae",
+        "resources.json": "f9d27b998fc1a37fa74bc8c6341bb3234945d6f6d7cd5ab52eb13871cb27db78"
+      }
+    },
+    {
+      "label": "send-30",
+      "samples": 1500,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "live",
+        "seed": 7,
+        "seconds": 60.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Build/online-mcts/pacing-profile/send-30",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": false,
+        "opponent_range": 10000.0,
+        "follow": "proxy",
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "stages": {
+        "compute_ms": {
+          "p50": 3.3315294713247567,
+          "p99": 9.297762167698238,
+          "maximum": 10.62858707155101,
+          "over_50": 0
+        },
+        "live_update_interval_ms": {
+          "p50": 33.33719751390163,
+          "p99": 33.68944017885951,
+          "maximum": 34.080088982591406,
+          "over_50": 0
+        },
+        "observations_ms": {
+          "p50": 0.11077799717895687,
+          "p99": 0.18734659213805568,
+          "maximum": 0.7093120075296611,
+          "over_50": 0
+        },
+        "controllers_ms": {
+          "p50": 1.9253770005889237,
+          "p99": 8.051194844883867,
+          "maximum": 9.331956011010334,
+          "over_50": 0
+        },
+        "physics_ms": {
+          "p50": 0.8585940231569111,
+          "p99": 1.6345060116145758,
+          "maximum": 2.120188990375027,
+          "over_50": 0
+        },
+        "bookkeeping_ms": {
+          "p50": 0.1653320505283773,
+          "p99": 0.3124741217470728,
+          "maximum": 0.768464058637619,
+          "over_50": 0
+        },
+        "contacts_ms": {
+          "p50": 0.0197930057765916,
+          "p99": 0.044525031698867665,
+          "maximum": 0.17806401592679322,
+          "over_50": 0
+        },
+        "compute_cpu_ms": {
+          "p50": 3.270578999999163,
+          "p99": 9.206927560000437,
+          "maximum": 10.575850999999581,
+          "over_50": 0
+        },
+        "recording_ms": {
+          "p50": 0.08002249523997307,
+          "p99": 0.9194390545599163,
+          "maximum": 9.635510999942198,
+          "over_50": 0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.08102349999983272,
+          "p99": 0.9148949899993752,
+          "maximum": 1.2433760000001293,
+          "over_50": 0
+        },
+        "telemetry_ms": {
+          "p50": 0.06031349766999483,
+          "p99": 0.11205921007785943,
+          "maximum": 1.31671701092273,
+          "over_50": 0
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.02944700827356428,
+          "p99": 0.0918455616920255,
+          "maximum": 0.14916399959474802,
+          "over_50": 0
+        },
+        "packet_ms": {
+          "p50": 0.015280005754902959,
+          "p99": 0.05493788426974787,
+          "maximum": 0.10190601460635662,
+          "over_50": 0
+        },
+        "send_ms": {
+          "p50": 0.020862484234385192,
+          "p99": 0.04577628948027268,
+          "maximum": 0.08940097177401185,
+          "over_50": 0
+        },
+        "receive_ms": {
+          "p50": 22.882148521603085,
+          "p99": 23.878448042087257,
+          "maximum": 24.22466001007706,
+          "over_50": 0
+        },
+        "decode_ms": {
+          "p50": 0.03337049565743655,
+          "p99": 0.09310108143836258,
+          "maximum": 0.20454300101846457,
+          "over_50": 0
+        },
+        "pace_ms": {
+          "p50": 6.609238495002501,
+          "p99": 8.579794781981036,
+          "maximum": 8.776533999480307,
+          "over_50": 0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.08706421067472547,
+          "p99": 0.21639218117343262,
+          "maximum": 2.5657361547928303,
+          "over_50": 0
+        },
+        "send_interval_ms": {
+          "p50": 33.33422799187247,
+          "p99": 33.46885626204312,
+          "maximum": 35.78914699028246,
+          "over_50": 0
+        },
+        "reply_interval_ms": {
+          "p50": 33.33894049865194,
+          "p99": 33.70085539412685,
+          "maximum": 33.96157102542929,
+          "over_50": 0
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.7873949944041669,
+          "over_50": 0
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.0,
+          "over_50": 0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.0,
+          "over_50": 0
+        }
+      },
+      "ai_max_kmh": 298.90670955882354,
+      "result": {
+        "seed": 7,
+        "steps": 7200,
+        "simulated_seconds": 60.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3788.0776385078207,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3693.610107421875,
+            "contact_count": 0
+          }
+        ]
+      },
+      "artifacts": {
+        "unreal-launch.log": "b52b575320bd7f710d9ecb42807ef2c7ce8db1476c198a6b4f79b9f6ef16fb08",
+        "AI-decisions.csv": "d556f9b8fb6657266a198295d48c2d6b926c0c956629cfecd0ebcac3bef5a37b",
+        "timings.csv": "beddb7ec7df27a3d958441a4fb80232ae02da9352d70b553f781b401fa32da2b",
+        "results.json": "e69747b5d437dc9818e1d86fbfbd438877c1891d4d771342bcbd164618f05bdb",
+        "config.json": "f4dea7ca0d7c7550725174a50b2faba7d5e634aa31ef0ef3108e60cc36bb3eca",
+        "proxy.csv": "75a0455de6771436076b33dcfa0c970135d691b38e5f796c88a760f70cfd34f8",
+        "AI.csv": "c0328f1b4bd1906135e0a6f9729f307205b0ab0275fa2404b592d44fa2942ab0",
+        "states.bin.gz": "89136f351ec26492334070765903c68e16a720348bd19b49f5d54d983b04e870",
+        "unreal.log": "d6f7eb7c4b95b9eb29dfe514275639a07ff1371f5ba408f3e7790ca85714b89e",
+        "resources.json": "78c15f61b93a772124e4691fff59b6377a8c059adb249ca7b1f070e71c00f73e"
+      }
+    },
+    {
+      "label": "viewer-30",
+      "samples": 1500,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "live",
+        "seed": 7,
+        "seconds": 60.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Build/online-mcts/pacing-profile/viewer-30",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": false,
+        "opponent_range": 10000.0,
+        "follow": "proxy",
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "viewer",
+        "render_fps": 30,
+        "unreal_csv_frames": 1200
+      },
+      "stages": {
+        "compute_ms": {
+          "p50": 3.7625829863827676,
+          "p99": 10.031531126005575,
+          "maximum": 11.24418096151203,
+          "over_50": 0
+        },
+        "live_update_interval_ms": {
+          "p50": 33.3340715005761,
+          "p99": 33.92787726043025,
+          "maximum": 57.174760004272684,
+          "over_50": 1
+        },
+        "observations_ms": {
+          "p50": 0.12736048665829003,
+          "p99": 0.24477199971443042,
+          "maximum": 0.703506957506761,
+          "over_50": 0
+        },
+        "controllers_ms": {
+          "p50": 2.112644986482337,
+          "p99": 8.313944886322133,
+          "maximum": 8.80589202279225,
+          "over_50": 0
+        },
+        "physics_ms": {
+          "p50": 1.0227490274701267,
+          "p99": 1.9408220791956405,
+          "maximum": 2.746905025560409,
+          "over_50": 0
+        },
+        "bookkeeping_ms": {
+          "p50": 0.20233799295965582,
+          "p99": 0.38839780725538725,
+          "maximum": 0.5120829737279564,
+          "over_50": 0
+        },
+        "contacts_ms": {
+          "p50": 0.02455503272358328,
+          "p99": 0.05334303423296659,
+          "maximum": 0.24223598302341998,
+          "over_50": 0
+        },
+        "compute_cpu_ms": {
+          "p50": 3.6986674999965885,
+          "p99": 9.98829220000042,
+          "maximum": 11.061505999999,
+          "over_50": 0
+        },
+        "recording_ms": {
+          "p50": 0.09381498966831714,
+          "p99": 0.9637640934670343,
+          "maximum": 1.2233279994688928,
+          "over_50": 0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.09493399999982444,
+          "p99": 0.9565366700022259,
+          "maximum": 1.2295770000001482,
+          "over_50": 0
+        },
+        "telemetry_ms": {
+          "p50": 0.06816748646087945,
+          "p99": 0.14171291782986373,
+          "maximum": 0.38142901030369103,
+          "over_50": 0
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.030912502552382648,
+          "p99": 0.1053576054982841,
+          "maximum": 0.2924360160250217,
+          "over_50": 0
+        },
+        "packet_ms": {
+          "p50": 0.016278994735330343,
+          "p99": 0.06031875527696682,
+          "maximum": 0.11712202103808522,
+          "over_50": 0
+        },
+        "send_ms": {
+          "p50": 0.022007501684129238,
+          "p99": 0.06945964443730189,
+          "maximum": 0.1622640120331198,
+          "over_50": 0
+        },
+        "receive_ms": {
+          "p50": 16.505696999956854,
+          "p99": 17.04600545228459,
+          "maximum": 40.398508979706094,
+          "over_50": 0
+        },
+        "decode_ms": {
+          "p50": 0.037293488276191056,
+          "p99": 0.12605738796992225,
+          "maximum": 0.31408999348059297,
+          "over_50": 0
+        },
+        "pace_ms": {
+          "p50": 12.662278008065186,
+          "p99": 14.511364254867658,
+          "maximum": 14.854509005090222,
+          "over_50": 0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.10613932681735605,
+          "p99": 0.23607375420397145,
+          "maximum": 0.4535213520284742,
+          "over_50": 0
+        },
+        "send_interval_ms": {
+          "p50": 33.33325500716455,
+          "p99": 33.86374619934941,
+          "maximum": 57.23526098881848,
+          "over_50": 1
+        },
+        "reply_interval_ms": {
+          "p50": 33.33408800244797,
+          "p99": 33.87188690685434,
+          "maximum": 57.167121005477384,
+          "over_50": 1
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.009683997835964,
+          "over_50": 0
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.0,
+          "over_50": 0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.0,
+          "over_50": 0
+        }
+      },
+      "ai_max_kmh": 298.90670955882354,
+      "result": {
+        "seed": 7,
+        "steps": 7200,
+        "simulated_seconds": 60.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3788.0776385078207,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 60.0,
+            "distance_metres": 3693.610107421875,
+            "contact_count": 0
+          }
+        ]
+      },
+      "artifacts": {
+        "unreal-launch.log": "93cbf155806b0c43818084daa4eaacb3fb7df0da31314d4356f566831cc05378",
+        "AI-decisions.csv": "9524a37fe9ecea5c5be779d754443a12af72fc2045df82d6cbf6addf50830dbd",
+        "timings.csv": "ad5912dbba0c65cc9a858af077d4034832785c2cbc30ca45e5fc43a85ea49dd6",
+        "results.json": "e69747b5d437dc9818e1d86fbfbd438877c1891d4d771342bcbd164618f05bdb",
+        "config.json": "c6a233d1d35cb95068a626ab8007d4ee12066029bbf6789e9057b963c0abc930",
+        "proxy.csv": "75a0455de6771436076b33dcfa0c970135d691b38e5f796c88a760f70cfd34f8",
+        "AI.csv": "c0328f1b4bd1906135e0a6f9729f307205b0ab0275fa2404b592d44fa2942ab0",
+        "states.bin.gz": "89136f351ec26492334070765903c68e16a720348bd19b49f5d54d983b04e870",
+        "unreal.log": "c6d321c47fd5bd06d2af6f52c22a147905324cefa730b2844c9efe3ea89d65f2",
+        "resources.json": "06b6b984a161138a7fa109ad288c91dd534645fe44fcf90f3b8bdaabc47c5c8e"
+      }
+    },
+    {
+      "label": "send-30-repeat",
+      "samples": 2400,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "live",
+        "seed": 7,
+        "seconds": 90.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Build/online-mcts/pacing-profile/send-30-repeat",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": false,
+        "opponent_range": 10000.0,
+        "follow": "proxy",
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "stages": {
+        "compute_ms": {
+          "p50": 3.642889510956593,
+          "p99": 9.709182260558007,
+          "maximum": 12.141746003180742,
+          "over_50": 0
+        },
+        "live_update_interval_ms": {
+          "p50": 33.33436699176673,
+          "p99": 34.11081744474359,
+          "maximum": 54.015367990359664,
+          "over_50": 1
+        },
+        "observations_ms": {
+          "p50": 0.12523050827439874,
+          "p99": 0.25363073946209613,
+          "maximum": 0.7686699973419309,
+          "over_50": 0
+        },
+        "controllers_ms": {
+          "p50": 2.057732504908927,
+          "p99": 8.204748728894623,
+          "maximum": 9.709645964903757,
+          "over_50": 0
+        },
+        "physics_ms": {
+          "p50": 0.9921945165842772,
+          "p99": 2.096250693721227,
+          "maximum": 3.0340630328282714,
+          "over_50": 0
+        },
+        "bookkeeping_ms": {
+          "p50": 0.19401800818741322,
+          "p99": 0.427132838522084,
+          "maximum": 0.5737130413763225,
+          "over_50": 0
+        },
+        "contacts_ms": {
+          "p50": 0.022714477381668985,
+          "p99": 0.054276379232760366,
+          "maximum": 0.16451897681690753,
+          "over_50": 0
+        },
+        "compute_cpu_ms": {
+          "p50": 3.588902500000435,
+          "p99": 9.631910909999881,
+          "maximum": 11.884973999999104,
+          "over_50": 0
+        },
+        "recording_ms": {
+          "p50": 0.09087448415812105,
+          "p99": 0.9957214657333647,
+          "maximum": 3.9072819927241653,
+          "over_50": 0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.09221449999841091,
+          "p99": 0.9627968900010309,
+          "maximum": 1.4226250000000107,
+          "over_50": 0
+        },
+        "telemetry_ms": {
+          "p50": 0.07034299778752029,
+          "p99": 0.15942220721626613,
+          "maximum": 0.5160369910299778,
+          "over_50": 0
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.032125506550073624,
+          "p99": 0.11209174292162014,
+          "maximum": 0.486535020172596,
+          "over_50": 0
+        },
+        "packet_ms": {
+          "p50": 0.016539008356630802,
+          "p99": 0.06785389123251628,
+          "maximum": 0.15398900723084807,
+          "over_50": 0
+        },
+        "send_ms": {
+          "p50": 0.028140493668615818,
+          "p99": 0.09331632376415612,
+          "maximum": 0.18152498523704708,
+          "over_50": 0
+        },
+        "receive_ms": {
+          "p50": 23.554979503387585,
+          "p99": 29.808797220175617,
+          "maximum": 47.323589998995885,
+          "over_50": 0
+        },
+        "decode_ms": {
+          "p50": 0.04039700434077531,
+          "p99": 0.15764284908073006,
+          "maximum": 0.40700400131754577,
+          "over_50": 0
+        },
+        "pace_ms": {
+          "p50": 5.790554991108365,
+          "p99": 8.322740572621115,
+          "maximum": 9.32851797551848,
+          "over_50": 0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.10919009218923748,
+          "p99": 23.36530070140723,
+          "maximum": 33.71033084113151,
+          "over_50": 0
+        },
+        "send_interval_ms": {
+          "p50": 33.33531349198893,
+          "p99": 35.59009254386178,
+          "maximum": 53.75772900879383,
+          "over_50": 1
+        },
+        "reply_interval_ms": {
+          "p50": 33.33439498965163,
+          "p99": 34.07139512826688,
+          "maximum": 53.93866400117986,
+          "over_50": 1
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.6257240020204335,
+          "over_50": 0
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.0,
+          "over_50": 0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.0,
+          "over_50": 0
+        }
+      },
+      "ai_max_kmh": 298.90670955882354,
+      "result": {
+        "seed": 7,
+        "steps": 10800,
+        "simulated_seconds": 90.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 90.0,
+            "distance_metres": 5919.21922671888,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 90.0,
+            "distance_metres": 5774.79345703125,
+            "contact_count": 0
+          }
+        ]
+      },
+      "artifacts": {
+        "unreal-launch.log": "5d9366230860ea43d4532957e54de36e3f85ce6a9894d9dbd17017ffe7fe876d",
+        "AI-decisions.csv": "0763890f1f4e71bc21ff50b321b92cb680c06ae86001e48ccd24530b3ac6e307",
+        "timings.csv": "4a00eedd58ac03913f9fff37d770f0dde9f92b32311da3d8bf0ff80c1d660213",
+        "results.json": "900d7b2c8a0d308e02d055db3d1ca9bae5eb542dfce884bc5953188f3a84b721",
+        "config.json": "fd7cfa651ccd18b74eeaa2d04a130ab2074df6f76b69865f50cfaf0085d7cf00",
+        "proxy.csv": "04b88f700c0d12fc64588cb155515d56f3ef854e5ee55ae35cfb343f76d90278",
+        "AI.csv": "f2bf7ef9ccc4c50211e5ad3dad63ea80acf5fc268363ee95d682c4c4cce45b62",
+        "states.bin.gz": "d74431715b10da7de5985c7009ced2f1e796bce721d740285ad792710ceeb1d9",
+        "unreal.log": "fe5c6f0ab1b3d9e9e0c5172b012b6b9eaa087c10b8bf000a1c10c38bd0ab327e",
+        "resources.json": "f317cd9f63a0151f7d293d3c1d27d57f0986fa1e30a58ead6929a65c92b4b141"
+      }
+    },
+    {
+      "label": "unreal-csv",
+      "samples": 900,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "live",
+        "seed": 7,
+        "seconds": 40.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Build/online-mcts/pacing-profile/unreal-csv",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/perf/live-frame-pacing/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": false,
+        "opponent_range": 10000.0,
+        "follow": "proxy",
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "unreal_csv_frames": 1200
+      },
+      "stages": {
+        "compute_ms": {
+          "p50": 3.9870044856797904,
+          "p99": 9.394180132076144,
+          "maximum": 11.142913019284606,
+          "over_50": 0
+        },
+        "live_update_interval_ms": {
+          "p50": 33.01546099828556,
+          "p99": 63.25699249282479,
+          "maximum": 112.47847901540808,
+          "over_50": 80
+        },
+        "observations_ms": {
+          "p50": 0.1472790027037263,
+          "p99": 0.24722031812416378,
+          "maximum": 0.6650420546066016,
+          "over_50": 0
+        },
+        "controllers_ms": {
+          "p50": 2.31749597878661,
+          "p99": 7.7000387621228565,
+          "maximum": 9.10701000248082,
+          "over_50": 0
+        },
+        "physics_ms": {
+          "p50": 0.9900919831125066,
+          "p99": 1.721371905587147,
+          "maximum": 2.1772460313513875,
+          "over_50": 0
+        },
+        "bookkeeping_ms": {
+          "p50": 0.1842050114646554,
+          "p99": 0.3252117783995344,
+          "maximum": 0.5021110118832439,
+          "over_50": 0
+        },
+        "contacts_ms": {
+          "p50": 0.02250752004329115,
+          "p99": 0.04539689660305155,
+          "maximum": 0.2199780137743801,
+          "over_50": 0
+        },
+        "compute_cpu_ms": {
+          "p50": 3.9276929999996213,
+          "p99": 9.240017709999554,
+          "maximum": 11.002080999999997,
+          "over_50": 0
+        },
+        "recording_ms": {
+          "p50": 0.08869751763995737,
+          "p99": 0.9718353618518449,
+          "maximum": 1.2251309817656875,
+          "over_50": 0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.08981500000015963,
+          "p99": 0.9746613100010836,
+          "maximum": 1.228474000000368,
+          "over_50": 0
+        },
+        "telemetry_ms": {
+          "p50": 0.06990600377321243,
+          "p99": 0.14183170947944745,
+          "maximum": 0.38008001865819097,
+          "over_50": 0
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.04733400419354439,
+          "p99": 0.1998302535503171,
+          "maximum": 0.2620150044094771,
+          "over_50": 0
+        },
+        "packet_ms": {
+          "p50": 0.015576995792798698,
+          "p99": 0.045569085632450865,
+          "maximum": 0.12666999828070402,
+          "over_50": 0
+        },
+        "send_ms": {
+          "p50": 0.028332986403256655,
+          "p99": 0.08248019468737765,
+          "maximum": 0.17825400573201478,
+          "over_50": 0
+        },
+        "receive_ms": {
+          "p50": 12.936385988723487,
+          "p99": 37.56246915931115,
+          "maximum": 87.44317799573764,
+          "over_50": 1
+        },
+        "decode_ms": {
+          "p50": 0.07428000390063971,
+          "p99": 0.18310388026293356,
+          "maximum": 0.4512639716267586,
+          "over_50": 0
+        },
+        "pace_ms": {
+          "p50": 15.059423501952551,
+          "p99": 28.973999395384453,
+          "maximum": 30.634856986580417,
+          "over_50": 0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.10235959780402482,
+          "p99": 10.109048348385835,
+          "maximum": 62.611494067823514,
+          "over_50": 1
+        },
+        "send_interval_ms": {
+          "p50": 33.33297350036446,
+          "p99": 42.4015959186363,
+          "maximum": 95.84435497527011,
+          "over_50": 1
+        },
+        "reply_interval_ms": {
+          "p50": 33.014492990332656,
+          "p99": 63.13963531720219,
+          "maximum": 112.49745599343441,
+          "over_50": 80
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.5116749962326139,
+          "over_50": 0
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 1.0,
+          "over_50": 0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "maximum": 0.0,
+          "over_50": 0
+        }
+      },
+      "ai_max_kmh": 298.83955078125,
+      "result": {
+        "seed": 7,
+        "steps": 4800,
+        "simulated_seconds": 40.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 40.0,
+            "distance_metres": 2155.8090838203207,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 40.0,
+            "distance_metres": 2117.548583984375,
+            "contact_count": 0
+          }
+        ]
+      },
+      "artifacts": {
+        "unreal-launch.log": "387b2da515f392748a5e0f0eb67e78961075fb6f138b7ef6b5440a59e3761c18",
+        "AI-decisions.csv": "267513fddb1f089803cf386d193fc29567eaaa86ccae8144a0c4f7e26a7dfff0",
+        "timings.csv": "054ac59f9b493af037d29cb8003d8d860f1cce344a6d50d2a205f4f7f0d6ffad",
+        "results.json": "cb1c475fac31f1fabea0c13e27e177483f162dc03d09dd9dcbb2993856cdd10c",
+        "config.json": "37696b44b0213984724a1aa48d50fdb4da461e07c03e8687f9b2e0bfa8e62d99",
+        "proxy.csv": "4409230b0161bc623a27ba8c24ca370920c8c152e7f63ff0b60bac68477b1cd7",
+        "AI.csv": "a9d684f2ba23c0ec57063327d44f1c26015ee8553aae3914b4f62e6c6f587ac2",
+        "states.bin.gz": "a95c417acdd7763ab984e7375c951df793c16b3e9f281ef3285399708985d431",
+        "unreal.log": "96d08ccc1d1c62d3661f20c433d9997277afde429a4d6008fb97dc350c13418b",
+        "resources.json": "bbf3ecb28149edf9791b0fc1a876fb7f9162cda8c87f10c10ec2d6e3e6320009"
+      }
+    }
+  ],
+  "engine": [
+    {
+      "file": "Profile(20261202_010434).csv",
+      "sha256": "3289bef1e820d7cc636f8eeb992230a1051a8ac6d9de3e1e5ddcb21d8fe73e5b",
+      "samples": 1000,
+      "stages": {
+        "FrameTime": {
+          "mean": 23.719892,
+          "p50": 23.5464,
+          "p99": 42.373112,
+          "maximum": 54.0811
+        },
+        "GPUTime": {
+          "mean": 21.738595999999998,
+          "p50": 21.4695,
+          "p99": 29.048489999999997,
+          "maximum": 36.62
+        },
+        "GameThreadTime": {
+          "mean": 3.181473,
+          "p50": 3.15,
+          "p99": 4.914359999999999,
+          "maximum": 11.521
+        },
+        "RenderThreadTime": {
+          "mean": 13.066895999999998,
+          "p50": 14.846,
+          "p99": 24.290179999999992,
+          "maximum": 46.685
+        },
+        "RHIThreadTime": {
+          "mean": 16.914911,
+          "p50": 16.613500000000002,
+          "p99": 35.482459999999996,
+          "maximum": 45.333
+        },
+        "MaxFrameTime": {
+          "mean": 16.6667,
+          "p50": 16.6667,
+          "p99": 16.6667,
+          "maximum": 16.6667
+        }
+      }
+    },
+    {
+      "file": "Profile(20261202_010902).csv",
+      "sha256": "d3ee305688c1b592be4ab8ac8ad9b0635c995675714132cde8d6fe0c186fcf4f",
+      "samples": 1000,
+      "stages": {
+        "FrameTime": {
+          "mean": 33.334511,
+          "p50": 33.3428,
+          "p99": 34.945651999999995,
+          "maximum": 37.8778
+        },
+        "GPUTime": {
+          "mean": 22.717830000000003,
+          "p50": 21.8375,
+          "p99": 32.88179,
+          "maximum": 36.653
+        },
+        "GameThreadTime": {
+          "mean": 2.4305239999999997,
+          "p50": 2.252,
+          "p99": 4.32523,
+          "maximum": 7.297
+        },
+        "RenderThreadTime": {
+          "mean": 3.8413600000000003,
+          "p50": 3.574,
+          "p99": 7.116119999999995,
+          "maximum": 24.306
+        },
+        "RHIThreadTime": {
+          "mean": 12.891283999999999,
+          "p50": 13.413,
+          "p99": 30.048309999999994,
+          "maximum": 46.281
+        },
+        "MaxFrameTime": {
+          "mean": 33.3333,
+          "p50": 33.3333,
+          "p99": 33.3333,
+          "maximum": 33.3333
+        }
+      }
+    }
+  ],
+  "resources": {
+    "peak_sampled_machine_bytes": 7306874880,
+    "additional_storage_bytes": 4552572928,
+    "storage_baseline_bytes": 462266368
+  },
+  "native_sha256": {
+    "libphysics.so": "d222e79effa2b3dfaddf0aa215b0dad0951cdbe53872ad39f7206695d492104e",
+    "libmcts.so": "8c081f37f326a96eb8af0d13c1ec82e8d68a92904d9a5290cedaa1d29cc1e3b0"
+  },
+  "validation": {
+    "command": "make python-check",
+    "mypy": "passed, 45 source files",
+    "ruff": "passed",
+    "pytest": "117 passed",
+    "physics_and_planner_hashes_match_parent": true,
+    "simulator_source_and_assets_changed": false
+  }
+}

@@ -87,6 +87,9 @@ def check_storage() -> None:
     parallel_root = ROOT.parents[1] / "perf/mcts-parallel"
     if parallel_root.exists() and parallel_root != ROOT:
         paths.append(str(parallel_root))
+    clearance_root = ROOT.parents[1] / "fix/side-by-side-clearance"
+    if clearance_root.exists() and clearance_root != ROOT:
+        paths.append(str(clearance_root))
     usage = subprocess.check_output(["du", "-s", "-B1", *paths], text=True)
     additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
     if additional >= 4_800_000_000:

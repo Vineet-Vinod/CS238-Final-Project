@@ -11,6 +11,7 @@ from typing import Self
 
 from racing.helpers.config import ROOT, HumanInput, RaceConfig
 from racing.helpers.environment import RaceEnvironment
+from racing.helpers.racing_dataclasses import ExchangeTimings
 
 MAGIC = 0x46465243
 VERSION = 1
@@ -49,6 +50,21 @@ def decode_input(data: bytes) -> HumanInput:
                       shift_up=bool(shift_up), shift_down=bool(shift_down), paused=bool(paused))
 
 
+class FramePacer:
+    def __init__(self) -> None:
+        self.deadline: float | None = None
+
+    def wait(self) -> tuple[float, float]:
+        began = time.monotonic()
+        deadline = began if self.deadline is None else self.deadline
+        if began < deadline:
+            time.sleep(deadline - began)
+        now = time.monotonic()
+        late = max(0.0, now - deadline)
+        self.deadline = now + 1 / 30 if late >= 1 / 30 else deadline + 1 / 30
+        return (now - began) * 1000, late * 1000
+
+
 class LiveSession(AbstractContextManager["LiveSession"]):
     def __init__(self, config: RaceConfig) -> None:
         self.config = config
@@ -58,6 +74,10 @@ class LiveSession(AbstractContextManager["LiveSession"]):
         self._log = (config.output / "unreal-launch.log").open("wb")
         self._started = time.monotonic()
         self._frames = 0
+        self._pacer = FramePacer()
+        self._last_send: float | None = None
+        self._last_reply: float | None = None
+        self.last_timing = ExchangeTimings()
         names = [racer.name for racer in config.racers]
         humans = [racer.name for racer in config.racers if racer.algorithm == "human"]
         self.focus = names.index(config.follow or (humans[0] if humans else names[0]))
@@ -94,7 +114,9 @@ class LiveSession(AbstractContextManager["LiveSession"]):
                    "-DDC=InstalledNoZenLocalFallback", "-NoSharedDDC", f"-LocalDataCachePath={ROOT / 'Build/DerivedDataCache'}",
                    "-SCCProvider=None", "-NoSplash", "-NoSound", "-NoCrashDialog", "-NoAnalytics",
                    "-notraceserver", "-unattended", f"-abslog={self.config.output.resolve() / 'unreal.log'}",
-                   "-ExecCmds=t.MaxFPS 60"]
+                   f"-ExecCmds=t.MaxFPS {self.config.render_fps}"]
+        if self.config.unreal_csv_frames:
+            command.extend([f"-csvCaptureFrames={self.config.unreal_csv_frames}", "-csvGpuStats"])
         self.process = subprocess.Popen(command, cwd=ROOT, stdout=self._log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 180
         while time.monotonic() < deadline:
@@ -112,17 +134,42 @@ class LiveSession(AbstractContextManager["LiveSession"]):
     def exchange(self, environment: RaceEnvironment) -> HumanInput:
         if self.connection is None:
             raise RuntimeError("Live session is not connected")
-        self.connection.sendall(encode_frame(environment, self.focus))
-        controls = decode_input(receive_exact(self.connection, INPUT.size))
-        if self._frames == 0:
-            self._started = time.monotonic()
-        self._frames += 1
-        delay = self._started + self._frames / 30 - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-        # Rebase after a slow frame instead of accelerating to catch up.
-        if delay < -1 / 30:
-            self._started = time.monotonic() - self._frames / 30
+        timing = ExchangeTimings()
+        began = time.perf_counter()
+        packet = encode_frame(environment, self.focus)
+        timing.packet_ms = (time.perf_counter() - began) * 1000
+        if self.config.live_pacing == "send":
+            timing.pace_ms, timing.lateness_ms = self._pacer.wait()
+        sent_at = time.monotonic()
+        if self._last_send is not None:
+            timing.send_interval_ms = (sent_at - self._last_send) * 1000
+        self._last_send = sent_at
+        began = time.perf_counter()
+        self.connection.sendall(packet)
+        timing.send_ms = (time.perf_counter() - began) * 1000
+        began = time.perf_counter()
+        reply = receive_exact(self.connection, INPUT.size)
+        timing.receive_ms = (time.perf_counter() - began) * 1000
+        replied_at = time.monotonic()
+        if self._last_reply is not None:
+            timing.reply_interval_ms = (replied_at - self._last_reply) * 1000
+        self._last_reply = replied_at
+        began = time.perf_counter()
+        controls = decode_input(reply)
+        timing.decode_ms = (time.perf_counter() - began) * 1000
+        if self.config.live_pacing == "reply":
+            if self._frames == 0:
+                self._started = time.monotonic()
+            self._frames += 1
+            delay = self._started + self._frames / 30 - time.monotonic()
+            began = time.perf_counter()
+            if delay > 0:
+                time.sleep(delay)
+            timing.pace_ms = (time.perf_counter() - began) * 1000
+            timing.lateness_ms = max(0.0, -delay * 1000)
+            if delay < -1 / 30:
+                self._started = time.monotonic() - self._frames / 30
+        self.last_timing = timing
         return controls
 
     def close(self) -> None:
