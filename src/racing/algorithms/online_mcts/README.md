@@ -174,3 +174,44 @@ To make room under the shared storage cap, older generated traces were compresse
 See the [passing-priority comparison and replays](http://darkmac:1516/cs238-mcts-passing-prior.html). Contact replays include the exact final native poses when retirement occurred between CSV samples and pause at the final frame.
 
 For this study, sampled native-run machine memory peaked at 5.83 GB. Additional local storage across the five experiment worktrees after report generation is 4.73 GB. Both remain within the 10 GB / 5 GB limits.
+
+## Ten-car standing-grid evaluation
+
+The runner supports `--grid staggered`: two columns at centreline offsets +3 m and −3 m, with 8 m longitudinal spacing between consecutive grid positions and 16 m between cars in the same column. Cars start stationary, assigned to the configured initial trajectory. The initial poses are checked on track and without body overlaps. The existing controller takes them from their grid offsets onto their racing lines.
+
+The ten-lap evaluation uses the longer-horizon configuration without candidate priority:
+
+```bash
+make ai-build mcts-build
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race \
+  uv run --no-sync task mcts --cars 10 --laps 10 --seconds 1500 --seed 7 \
+  --grid staggered --compress-logs --belief-log-seconds 1 \
+  --horizon 12 --planning-step 0.5 --loss-penalty 0.75 \
+  --output Build/online-mcts/ten-car-grid
+```
+
+The planner and native physics binaries are the same as in the previous study. Decisions and belief updates still run every 0.1 seconds, with 50 trajectories, up to 16 simulations and three policy comparisons. Saved belief vectors are sampled at 1 Hz; decision logs retain every decision and replay trajectories retain the existing 15 Hz samples. CSV telemetry streams directly into gzip files. A progress JSON updates every simulated second, and combined experiment storage is checked every ten simulated seconds.
+
+Race progress includes each grid slot's starting station when detecting overtakes, rather than assuming a seven-metre single-file grid. A pass still requires 5 m race-order clearance between active cars. Lap, finish and retirement incidents retain exact simulator timestamps and poses. Frame timings cover two native physics steps with observations and scheduled planning; telemetry and rendering are excluded.
+
+Each surviving car runs ten native-validated laps. Contact retirement and invalid-lap checks remain enabled. Failed and finished cars are removed from further interactions. This is an F1-style grid layout, not a simulation of safety cars, debris or a race-wide chequered flag for lapped cars. Classification uses elapsed time from the common start, because cars behind the start line begin their native lap clocks at their first crossing.
+
+Seed 7 completed in 973.667 simulated seconds. Four cars finished and six retired in three contacts. Car 1 won in 972.692 s; the four finishers were within 0.975 s. Fourteen passes were recorded, or 1.4 per race lap and 0.20 per completed car-lap. All 70 completed car-laps were valid. Seven passes were exchanges between cars 2 and 3; both retired on lap ten. The winner made no on-track passes and inherited the lead after those retirements.
+
+| Position | Car | Laps | Status | Elapsed, s |
+| --- | --- | ---: | --- | ---: |
+| 1 | car-1 | 10 | Finished | 972.692 |
+| 2 | car-4 | 10 | Finished | 973.025 |
+| 3 | car-9 | 10 | Finished | 973.342 |
+| 4 | car-10 | 10 | Finished | 973.667 |
+| — | car-2, car-3 | 9 each | Contact on lap 10 | 909.425 |
+| — | car-5, car-8 | 4 each | Contact on lap 5 | 427.508 |
+| — | car-6, car-7 | 2 each | Contact on lap 3 | 286.983 |
+
+Native frame p99/max were 106.85/142.00 ms, with a 141.07 ms maximum CPU frame. Individual decision p99/max were 49.03/107.69 ms. The run took about 25.7 wall minutes, averaging 0.63 simulated seconds per wall second. Synchronous simulated decisions therefore do not establish real-time control on this laptop. Computation and maneuver reliability are the constraints exposed here; process peak RSS was only 105.3 MB, and shared model storage remains 4.02 MB.
+
+`make python-check` passes all 97 tests, mypy and Ruff. The grid regression verifies all ten native starting poses are stationary, on track and without overlaps. Planner and physics binaries match the preceding experiment. Exact configuration, classification, incidents, lap/pass counts, timelines and artifact hashes are in `ten_car_results.json`.
+
+The [full ten-car report and replay](http://darkmac:1516/cs238-mcts-ten-car-grid.html) includes the standing start, a race-position chart and replay jumps to passes and retirements. This one race is not sufficient to estimate general reliability. The observed contacts and frame cost prevent a claim of safe, real-time ten-car racing.
+
+Sampled machine memory peaked at 7.76 GB, and additional local experiment storage after the report is 4.60 GB, within the 10 GB / 5 GB limits. Earlier horizon/priority study traces were compressed and file hashes verified before expanded copies were removed; those archives and manifests remain available in their original worktrees.

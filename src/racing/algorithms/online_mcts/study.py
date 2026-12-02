@@ -4,13 +4,12 @@ import argparse
 import csv
 import hashlib
 import json
-import subprocess
 from pathlib import Path
 
 import numpy as np
 
 from racing.algorithms.online_mcts.bank import build_bank
-from racing.algorithms.online_mcts.experiment import RunOptions, run
+from racing.algorithms.online_mcts.experiment import RunOptions, check_storage, run
 from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, StudyFrame
 from racing.algorithms.online_mcts.options import Options
 from racing.helpers.config import ROOT
@@ -224,18 +223,6 @@ def lane_report(bank: Bank) -> dict[str, object]:
         "useful_lines": available.tolist(),
         "native_lap_times_s": bank.validated_laps.tolist(),
     }
-
-
-def check_storage() -> None:
-    worktrees = [
-        ROOT.parent / name
-        for name in ["discrete-racing", "online-mcts", "mcts-horizon", "continuous-mpc", "mcts-passing-prior"]
-    ]
-    existing = [str(path) for path in worktrees if path.exists()]
-    usage = subprocess.check_output(["du", "-s", "-B1", *existing], text=True)
-    additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
-    if additional >= 4_800_000_000:
-        raise RuntimeError("Study stopped with 200 MB reserved below the 5 GB experiment storage limit")
 
 
 def main() -> None:

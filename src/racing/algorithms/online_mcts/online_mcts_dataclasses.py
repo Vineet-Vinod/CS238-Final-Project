@@ -118,3 +118,23 @@ class StudyFrame:
     target: int
     collision_limit: float
     profile: float
+
+
+@dataclass(frozen=True)
+class GridSlot:
+    station: float
+    lane: float
+
+
+@dataclass(frozen=True)
+class RaceIncident:
+    time_s: float
+    car: str
+    reason: str
+    completed_laps: int
+    station_m: float
+    speed_mps: float
+    x_m: float
+    y_m: float
+    heading: float
+    lap_seconds: float

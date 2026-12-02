@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from racing.algorithms.online_mcts import MCTSDriver
 from racing.algorithms.online_mcts.bank import build_bank
 from racing.algorithms.online_mcts.belief import update_beliefs
-from racing.algorithms.online_mcts.experiment import RunOptions, run
+from racing.algorithms.online_mcts.experiment import RunOptions, run, starting_grid
 from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, FloatArray, OpponentBelief
 from racing.algorithms.online_mcts.options import Options
 from racing.algorithms.online_mcts.planner import NativePlanner
@@ -410,7 +410,9 @@ def test_coarse_choices_preserve_fine_physics_and_discounted_value(mcts_bank: Ba
     assert coarse.compare(state, intents, 0).baseline_value == pytest.approx(
         fine.compare(state, intents, 0).baseline_value, abs=1e-10
     )
-    assert np.array_equal(coarse.predict(state, intents, 0, steps=40), fine.predict(state, intents, 0, steps=40))
+    assert np.array_equal(
+        coarse.predict(state, intents, 0, steps=40), fine.predict(state, intents, 0, steps=40)
+    )
 
 
 @pytest.mark.parametrize("step", [0.05, 0.15, 0.25])
@@ -477,3 +479,17 @@ def test_passing_prior_does_not_change_the_leaders_search(mcts_bank: Bank) -> No
     assert decision.action == baseline.action
     assert np.array_equal(decision.visits, baseline.visits)
     assert np.array_equal(decision.policy_values, baseline.policy_values, equal_nan=True)
+
+
+def test_ten_car_staggered_grid_is_stationary_on_track_and_clear(tmp_path: Path, mcts_bank: Bank) -> None:
+    from racing.helpers.environment import car_contact
+    from racing.helpers.simulator import Simulator
+
+    options = RunOptions(cars=10, laps=10, seconds=1500, grid="staggered", output=tmp_path)
+    slots = starting_grid(options, mcts_bank)
+    assert [slot.station for slot in slots] == pytest.approx([0.01 - 8 * i for i in range(10)])
+    assert [slot.lane for slot in slots] == [3, -3] * 5
+    with Simulator(ROOT / "Content/Data") as simulator:
+        states = [simulator.reset(slot.station, slot.lane) for slot in slots]
+    assert all(state.on_track and state.speed == 0 for state in states)
+    assert not any(car_contact(a, b) for i, a in enumerate(states) for b in states[i + 1 :])

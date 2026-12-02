@@ -1,32 +1,39 @@
-"""Native two-car evaluation of the position-observation MCTS policy."""
+"""Native multi-car evaluation of the position-observation MCTS policy."""
 
 import argparse
 import csv
+import gzip
 import json
 import resource
+import subprocess
 import time
 from contextlib import ExitStack
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self, TextIO
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from racing.algorithms.online_mcts import MCTSDriver
 from racing.algorithms.online_mcts.bank import build_bank
+from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, GridSlot, RaceIncident
 from racing.algorithms.online_mcts.options import Options
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
-from racing.helpers.environment import RaceEnvironment
+from racing.helpers.environment import RaceEnvironment, car_contact
 
 
 class RunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     cars: int = Field(default=2, ge=1, le=16)
     laps: int = Field(default=3, ge=1, le=10)
-    seconds: float = Field(default=320, ge=1, le=1000)
+    seconds: float = Field(default=320, ge=1, le=43200)
     seed: int = Field(default=7, ge=0, le=4294967279)
     grid_lines: tuple[int, ...] | None = None
+    grid: Literal["single-file", "staggered"] = "single-file"
+    compress_logs: bool = False
+    belief_log_seconds: float = Field(default=0.1, ge=0.1, le=10)
     output: Path
     planner: Options = Options()
 
@@ -41,7 +48,46 @@ class RunOptions(BaseModel):
         return self
 
 
+def starting_grid(options: RunOptions, bank: Bank) -> tuple[GridSlot, ...]:
+    lines = options.grid_lines or (options.planner.initial_line,) * options.cars
+    if options.grid == "staggered":
+        return tuple(
+            GridSlot(0.01 - index * 8, 3.0 if index % 2 == 0 else -3.0) for index in range(options.cars)
+        )
+    return tuple(
+        GridSlot(0.01 - index * 7, bank.lane(lines[index], 0.01 - index * 7)) for index in range(options.cars)
+    )
+
+
+def open_csv(output: Path, name: str, compressed: bool) -> TextIO:
+    if compressed:
+        return gzip.open(output / f"{name}.csv.gz", "wt", newline="", compresslevel=1)
+    return (output / f"{name}.csv").open("w", newline="")
+
+
+def check_storage() -> None:
+    names = [
+        "discrete-racing",
+        "online-mcts",
+        "mcts-horizon",
+        "continuous-mpc",
+        "mcts-passing-prior",
+        "mcts-ten-car-grid",
+    ]
+    paths = [str(ROOT)] + [
+        str(ROOT.parent / name)
+        for name in names
+        if (ROOT.parent / name).exists() and ROOT.parent / name != ROOT
+    ]
+    usage = subprocess.check_output(["du", "-s", "-B1", *paths], text=True)
+    additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
+    if additional >= 4_800_000_000:
+        raise RuntimeError("Experiment stopped with 200 MB reserved below the 5 GB storage limit")
+
+
 def run(options: RunOptions) -> dict[str, object]:
+    if options.compress_logs:
+        check_storage()
     output = options.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
@@ -49,6 +95,7 @@ def run(options: RunOptions) -> dict[str, object]:
     started = time.perf_counter()
     bank = build_bank(options.planner.line.resolve(), ROOT / "Content/Data", options.planner.trajectories)
     lines = options.grid_lines or (options.planner.initial_line,) * options.cars
+    grid = starting_grid(options, bank)
     racers = tuple(
         DriverConfig(
             name=f"car-{index + 1}",
@@ -70,11 +117,15 @@ def run(options: RunOptions) -> dict[str, object]:
     (output / "experiment.json").write_text(options.model_dump_json(indent=2) + "\n")
     timings: list[float] = []
     cpu_timings: list[float] = []
-    events: list[tuple[float, str, str, float, float, float, bool]] = []
+    events: list[tuple[float, str, str, float, float, float, bool, int]] = []
+    incidents: list[RaceIncident] = []
+    last_status = {racer.name: "" for racer in racers}
+    last_laps = {racer.name: 0 for racer in racers}
     order: dict[tuple[int, int], int] = {}
     decisions: list[float] = []
     speeds = {racer.name: 0.0 for racer in racers}
     last_logged = {racer.name: -1.0 for racer in racers}
+    next_belief_log = {racer.name: 0.0 for racer in racers}
     with ExitStack() as stack:
         environment = stack.enter_context(RaceEnvironment(config))
         drivers: list[MCTSDriver] = []
@@ -82,10 +133,36 @@ def run(options: RunOptions) -> dict[str, object]:
             if not isinstance(racer.driver, MCTSDriver):
                 raise TypeError("Expected an MCTS driver")
             drivers.append(racer.driver)
-            station = 0.01 - index * 7
-            racer.state = racer.simulator.reset(station, bank.lane(lines[index], station))
+            racer.state = racer.simulator.reset(grid[index].station, grid[index].lane)
+        if options.grid == "staggered":
+            if any(not racer.state.on_track for racer in environment.racers):
+                raise ValueError("Starting grid extends outside the track")
+            if any(
+                car_contact(a.state, b.state)
+                for i, a in enumerate(environment.racers)
+                for b in environment.racers[i + 1 :]
+            ):
+                raise ValueError("Starting grid has overlapping cars")
+        (output / "grid.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "car": racer.name,
+                        **asdict(grid[index]),
+                        "line": lines[index],
+                        "x_m": racer.state.x,
+                        "y_m": racer.state.y,
+                        "heading": racer.state.heading,
+                        "speed_mps": racer.state.speed,
+                    }
+                    for index, racer in enumerate(environment.racers)
+                ],
+                indent=2,
+            )
+            + "\n"
+        )
         setup = time.perf_counter() - started
-        trajectory_stream = stack.enter_context((output / "trajectories.csv").open("w", newline=""))
+        trajectory_stream = stack.enter_context(open_csv(output, "trajectories", options.compress_logs))
         writer = csv.writer(trajectory_stream)
         writer.writerow(["line", "station_m", "x_m", "y_m", "speed_mps", "lane_m"])
         for line in range(options.planner.trajectories):
@@ -99,7 +176,7 @@ def run(options: RunOptions) -> dict[str, object]:
                         bank.offsets[line, sample],
                     ]
                 )
-        race_stream = stack.enter_context((output / "race.csv").open("w", newline=""))
+        race_stream = stack.enter_context(open_csv(output, "race", options.compress_logs))
         race_writer = csv.writer(race_stream)
         race_writer.writerow(
             [
@@ -127,9 +204,11 @@ def run(options: RunOptions) -> dict[str, object]:
                 "brake",
                 "steer",
                 "planned_acceleration_mps2",
+                "race_progress_m",
+                "completed_laps",
             ]
         )
-        decision_stream = stack.enter_context((output / "decisions.csv").open("w", newline=""))
+        decision_stream = stack.enter_context(open_csv(output, "decisions", options.compress_logs))
         decision_writer = csv.writer(decision_stream)
         decision_writer.writerow(
             [
@@ -164,7 +243,7 @@ def run(options: RunOptions) -> dict[str, object]:
                 "passing_prior_lines",
             ]
         )
-        belief_stream = stack.enter_context((output / "beliefs.csv").open("w", newline=""))
+        belief_stream = stack.enter_context(open_csv(output, "beliefs", options.compress_logs))
         belief_writer = csv.writer(belief_stream)
         belief_writer.writerow(
             [
@@ -188,9 +267,50 @@ def run(options: RunOptions) -> dict[str, object]:
                 cpu_timings.append(cpu_frame)
                 frame, cpu_frame = 0.0, 0.0
             now = environment.steps / 120
+            if options.compress_logs and environment.steps % 1200 == 0:
+                check_storage()
+            if options.compress_logs and environment.steps % 120 == 0:
+                (output / "progress.json").write_text(
+                    json.dumps(
+                        {
+                            "time_s": now,
+                            "active": sum(not r.failure and not r.finished for r in environment.racers),
+                            "finished": sum(r.finished for r in environment.racers),
+                            "lap_counts": {r.name: len(r.laps) for r in environment.racers},
+                            "failures": {r.name: r.failure for r in environment.racers if r.failure},
+                            "pass_events": len(events),
+                        },
+                        indent=2,
+                    )
+                    + "\n"
+                )
             for index, racer in enumerate(environment.racers):
                 driver = drivers[index]
                 speeds[racer.name] = max(speeds[racer.name], racer.state.speed * 3.6)
+                reasons = []
+                if len(racer.laps) > last_laps[racer.name]:
+                    reasons.append("lap")
+                    last_laps[racer.name] = len(racer.laps)
+                status = racer.failure or ("finished" if racer.finished else "")
+                if status and status != last_status[racer.name]:
+                    reasons.append(status)
+                    last_status[racer.name] = status
+                for reason in reasons:
+                    state = racer.state
+                    incidents.append(
+                        RaceIncident(
+                            now,
+                            racer.name,
+                            reason,
+                            len(racer.laps),
+                            state.station,
+                            state.speed,
+                            state.x,
+                            state.y,
+                            state.heading,
+                            state.last_seconds,
+                        )
+                    )
                 decision = driver.decision
                 if decision is not None and driver.last_decision_time > last_logged[racer.name]:
                     reference = options.planner.trajectories if decision.eligible else 0
@@ -239,18 +359,20 @@ def run(options: RunOptions) -> dict[str, object]:
                             ),
                         ]
                     )
-                    for name, belief in driver.beliefs.items():
-                        belief_writer.writerow(
-                            [
-                                driver.last_decision_time,
-                                racer.name,
-                                name,
-                                belief.station,
-                                belief.speed,
-                                belief.lane,
-                                *belief.probabilities,
-                            ]
-                        )
+                    if driver.last_decision_time + 1e-7 >= next_belief_log[racer.name]:
+                        for name, belief in driver.beliefs.items():
+                            belief_writer.writerow(
+                                [
+                                    driver.last_decision_time,
+                                    racer.name,
+                                    name,
+                                    belief.station,
+                                    belief.speed,
+                                    belief.lane,
+                                    *belief.probabilities,
+                                ]
+                            )
+                        next_belief_log[racer.name] = driver.last_decision_time + options.belief_log_seconds
                     decisions.append(decision.seconds * 1000)
                     last_logged[racer.name] = driver.last_decision_time
                 if environment.steps % 8 == 1:
@@ -288,6 +410,8 @@ def run(options: RunOptions) -> dict[str, object]:
                                 - driver.sample(state.station - 5)[2] ** 2
                             )
                             / 20,
+                            racer.distance + grid[index].station,
+                            len(racer.laps),
                         ]
                     )
             for first, a in enumerate(environment.racers):
@@ -295,7 +419,7 @@ def run(options: RunOptions) -> dict[str, object]:
                     b = environment.racers[second]
                     if a.failure or b.failure or a.finished or b.finished:
                         continue
-                    gap = a.distance - b.distance - (first - second) * 7
+                    gap = a.distance - b.distance + grid[first].station - grid[second].station
                     sign = 1 if gap > 5 else -1 if gap < -5 else 0
                     if sign:
                         key = (first, second)
@@ -310,6 +434,17 @@ def run(options: RunOptions) -> dict[str, object]:
                                     abs(gap),
                                     abs(overtaker.state.lane - passed.state.lane),
                                     abs(overtaker.state.yaw_rate) > 0.1,
+                                    min(
+                                        options.laps,
+                                        1
+                                        + int(
+                                            max(
+                                                r.distance + grid[i].station
+                                                for i, r in enumerate(environment.racers)
+                                            )
+                                            / bank.policy.lap_length
+                                        ),
+                                    ),
                                 )
                             )
                         order[key] = sign
@@ -341,6 +476,10 @@ def run(options: RunOptions) -> dict[str, object]:
             "laps": options.laps,
             "seed": options.seed,
             "grid_lines": lines,
+            "grid": options.grid,
+            "grid_slots": [asdict(slot) for slot in grid],
+            "compressed_logs": options.compress_logs,
+            "belief_log_seconds": options.belief_log_seconds,
             "decision_seconds": options.planner.decision_seconds,
             "horizon_seconds": options.planner.horizon_seconds,
             "planning_step_seconds": options.planner.planning_step_seconds,
@@ -365,7 +504,7 @@ def run(options: RunOptions) -> dict[str, object]:
             ),
             "failures": {racer.name: racer.failure for racer in result.racers if racer.failure},
             "clean_passes": len(events),
-            "clean_corner_passes": sum(event[-1] for event in events),
+            "clean_corner_passes": sum(event[6] for event in events),
             "first_pass_s": events[0][0] if events else None,
             "contacts": sum(racer.contact_count for racer in result.racers) // 2,
             "overlap_episodes": sum(racer.contact_count for racer in result.racers) // 2,
@@ -407,10 +546,22 @@ def run(options: RunOptions) -> dict[str, object]:
             "slowest_native_pushlap_s": float(bank.validated_laps.max()),
             "simulator": "Unchanged native vehicle physics, track limits and body-contact retirement",
         }
+    (output / "incidents.json").write_text(
+        json.dumps([asdict(incident) for incident in incidents], indent=2) + "\n"
+    )
     with (output / "passes.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(
-            ["time_s", "overtaker", "passed", "station_m", "order_gap_m", "lateral_gap_m", "corner"]
+            [
+                "time_s",
+                "overtaker",
+                "passed",
+                "station_m",
+                "order_gap_m",
+                "lateral_gap_m",
+                "corner",
+                "leader_lap",
+            ]
         )
         writer.writerows(events)
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
@@ -424,6 +575,9 @@ def main() -> int:
     parser.add_argument("--laps", type=int, default=3)
     parser.add_argument("--seconds", type=float, default=320)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--grid", choices=["single-file", "staggered"], default="single-file")
+    parser.add_argument("--compress-logs", action="store_true")
+    parser.add_argument("--belief-log-seconds", type=float, default=0.1)
     parser.add_argument("--grid-lines", type=int, nargs="+")
     parser.add_argument("--trajectories", type=int, default=50)
     parser.add_argument("--horizon", type=float, default=6)
