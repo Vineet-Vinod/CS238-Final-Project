@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from numpy.typing import NDArray
@@ -27,6 +27,15 @@ class Bank:
     model_speeds: FloatArray
     station_factors: FloatArray
     tracking_errors: FloatArray
+    _projections: dict[tuple[float, float], tuple[float, float]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    _segment_lengths_squared: FloatArray = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        lengths = np.sum(self.segments**2, axis=1)
+        lengths.setflags(write=False)
+        object.__setattr__(self, "_segment_lengths_squared", lengths)
 
     def sample(self, line: int, station: float) -> tuple[float, float, float]:
         coordinate = station % self.policy.lap_length * self.offsets.shape[1] / self.policy.lap_length
@@ -47,15 +56,23 @@ class Bank:
         )
 
     def project(self, x: float, y: float) -> tuple[float, float]:
+        key = x, y
+        cached = self._projections.get(key)
+        if cached is not None:
+            return cached
         displacement = np.array([x, y]) - self.centre
-        lengths_squared = np.sum(self.segments**2, axis=1)
+        lengths_squared = self._segment_lengths_squared
         fractions = np.clip(np.sum(displacement * self.segments, axis=1) / lengths_squared, 0, 1)
         residual = displacement - self.segments * fractions[:, None]
         index = int(np.argmin(np.sum(residual**2, axis=1)))
         station = (index + float(fractions[index])) * self.policy.lap_length / len(self.centre)
         tangent = self.segments[index] / np.sqrt(lengths_squared[index])
         lane = -residual[index, 0] * tangent[1] + residual[index, 1] * tangent[0]
-        return station, float(lane)
+        result = station, float(lane)
+        if len(self._projections) >= 512:
+            self._projections.clear()
+        self._projections[key] = result
+        return result
 
 
 @dataclass

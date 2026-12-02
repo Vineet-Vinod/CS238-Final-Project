@@ -7,6 +7,7 @@ import json
 import resource
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import datetime
@@ -20,6 +21,7 @@ from racing.algorithms.online_mcts import MCTSDriver
 from racing.algorithms.online_mcts.bank import build_bank
 from racing.algorithms.online_mcts.online_mcts_dataclasses import Bank, GridSlot, RaceIncident
 from racing.algorithms.online_mcts.options import Options
+from racing.algorithms.online_mcts.parallel import parallel_controls
 from racing.helpers.config import ROOT, DriverConfig, RaceConfig
 from racing.helpers.environment import RaceEnvironment, car_contact
 
@@ -27,6 +29,7 @@ from racing.helpers.environment import RaceEnvironment, car_contact
 class RunOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
     cars: int = Field(default=2, ge=1, le=16)
+    workers: int = Field(default=1, ge=1, le=16)
     laps: int = Field(default=3, ge=1, le=10)
     seconds: float = Field(default=320, ge=1, le=43200)
     seed: int = Field(default=7, ge=0, le=4294967279)
@@ -74,10 +77,11 @@ def check_storage() -> None:
         "mcts-passing-prior",
         "mcts-ten-car-grid",
     ]
+    experiment_root = ROOT.parents[1] / "experiment"
     paths = [str(ROOT)] + [
-        str(ROOT.parent / name)
+        str(experiment_root / name)
         for name in names
-        if (ROOT.parent / name).exists() and ROOT.parent / name != ROOT
+        if (experiment_root / name).exists() and experiment_root / name != ROOT
     ]
     usage = subprocess.check_output(["du", "-s", "-B1", *paths], text=True)
     additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
@@ -128,6 +132,11 @@ def run(options: RunOptions) -> dict[str, object]:
     next_belief_log = {racer.name: 0.0 for racer in racers}
     with ExitStack() as stack:
         environment = stack.enter_context(RaceEnvironment(config))
+        pool = (
+            stack.enter_context(ThreadPoolExecutor(max_workers=options.workers))
+            if options.workers > 1
+            else None
+        )
         drivers: list[MCTSDriver] = []
         for index, racer in enumerate(environment.racers):
             if not isinstance(racer.driver, MCTSDriver):
@@ -259,7 +268,8 @@ def run(options: RunOptions) -> dict[str, object]:
         frame, cpu_frame = 0.0, 0.0
         while not environment.done:
             began, cpu_began = time.perf_counter(), time.process_time()
-            environment.step()
+            actions = parallel_controls(environment, pool) if pool is not None else None
+            environment.step(actions)
             frame += (time.perf_counter() - began) * 1000
             cpu_frame += (time.process_time() - cpu_began) * 1000
             if environment.steps % 2 == 0:
@@ -473,6 +483,7 @@ def run(options: RunOptions) -> dict[str, object]:
             "trajectories": options.planner.trajectories,
             "logical_actions": options.planner.trajectories * 2,
             "cars": options.cars,
+            "workers": options.workers,
             "laps": options.laps,
             "seed": options.seed,
             "grid_lines": lines,
@@ -572,6 +583,7 @@ def run(options: RunOptions) -> dict[str, object]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cars", type=int, default=2)
+    parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--laps", type=int, default=3)
     parser.add_argument("--seconds", type=float, default=320)
     parser.add_argument("--seed", type=int, default=7)

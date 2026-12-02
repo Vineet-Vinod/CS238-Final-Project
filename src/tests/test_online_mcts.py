@@ -493,3 +493,68 @@ def test_ten_car_staggered_grid_is_stationary_on_track_and_clear(tmp_path: Path,
         states = [simulator.reset(slot.station, slot.lane) for slot in slots]
     assert all(state.on_track and state.speed == 0 for state in states)
     assert not any(car_contact(a, b) for i, a in enumerate(states) for b in states[i + 1 :])
+
+
+def test_projection_cache_is_bounded_and_replaced_geometry_has_a_fresh_cache(mcts_bank: Bank) -> None:
+    bank = replace(mcts_bank)
+    x, y = (float(value) for value in bank.centre[0])
+    expected = bank.project(x, y)
+    assert bank.project(x, y) == expected
+    translated = replace(bank, centre=bank.centre + np.array([100.0, 0.0]))
+    assert translated.project(x, y) != expected
+    assert translated.project(x + 100, y) == expected
+    for offset in range(600):
+        bank.project(x + offset, y)
+    assert len(bank._projections) <= 512
+    assert bank.project(x, y) == expected
+
+
+@pytest.mark.parametrize("synchronized", [False, True])
+def test_parallel_controls_preserve_native_states_beliefs_and_decisions(synchronized: bool) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from racing.algorithms.online_mcts.parallel import parallel_controls
+
+    options = Options(iterations=4, horizon_seconds=1, synchronized=synchronized)
+    config = RaceConfig(
+        racers=tuple(
+            DriverConfig(
+                name=f"car-{index}",
+                algorithm="racing.algorithms.online_mcts:make_driver",
+                parameters=options.model_dump(mode="json"),
+            )
+            for index in range(3)
+        ),
+        seed=7,
+    )
+    with (
+        RaceEnvironment(config) as serial,
+        RaceEnvironment(config) as parallel,
+        ThreadPoolExecutor(max_workers=3) as pool,
+    ):
+        for step in range(240):
+            if step == 120:
+                serial.racers[0].finished = True
+                parallel.racers[0].finished = True
+            serial.step()
+            parallel.step(parallel_controls(parallel, pool))
+            for first, second in zip(serial.racers, parallel.racers, strict=True):
+                assert first.state == second.state
+                assert isinstance(first.driver, MCTSDriver) and isinstance(second.driver, MCTSDriver)
+                a, b = first.driver, second.driver
+                assert a.last_action == b.last_action
+                assert (a.source, a.target, a.mode, a.stats.decisions) == (
+                    b.source,
+                    b.target,
+                    b.mode,
+                    b.stats.decisions,
+                )
+                assert a.beliefs.keys() == b.beliefs.keys()
+                for name in a.beliefs:
+                    assert np.array_equal(a.beliefs[name].probabilities, b.beliefs[name].probabilities)
+                if a.decision is not None and b.decision is not None:
+                    assert np.array_equal(a.decision.visits, b.decision.visits)
+                    assert np.array_equal(a.decision.policy_values, b.decision.policy_values, equal_nan=True)
+        driver = parallel.racers[1].driver
+        assert isinstance(driver, MCTSDriver)
+        assert driver.stats.decisions == 20

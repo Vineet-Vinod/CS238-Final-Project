@@ -215,3 +215,51 @@ Native frame p99/max were 106.85/142.00 ms, with a 141.07 ms maximum CPU frame. 
 The [full ten-car report and replay](http://darkmac:1516/cs238-mcts-ten-car-grid.html) includes the standing start, a race-position chart and replay jumps to passes and retirements. This one race is not sufficient to estimate general reliability. The observed contacts and frame cost prevent a claim of safe, real-time ten-car racing.
 
 Sampled machine memory peaked at 7.76 GB, and additional local experiment storage after the report is 4.60 GB, within the 10 GB / 5 GB limits. Earlier horizon/priority study traces were compressed and file hashes verified before expanded copies were removed; those archives and manifests remain available in their original worktrees.
+
+## CPU performance experiments
+
+Exact x/y projections use a bounded cache shared by the cars' immutable trajectory bank. Segment lengths are computed once, and the controller reuses duplicate trajectory samples. These changes retain the original geometry calculations and floating-point expression order.
+
+`--workers N` enables a persistent thread pool for independent native searches. Belief updates and steering remain on the main thread. All controls use the same pre-step observations, and physics waits for every scheduled search. A driver owns its own planner and random stream; the model arrays are read-only and shared. The default remains one worker.
+
+The normal eight-phase decision schedule usually makes only one or two cars due in a physics step. A larger pool cannot create additional simultaneous work. The existing `--synchronized` option allows all cars to plan together every 0.1 seconds, which trades fewer opportunities to spread work across frames for more concurrency. It changes decision phases and requires its own racing evaluation.
+
+Run the fixed-budget, ten-car throughput comparison with:
+
+```bash
+make ai-build mcts-build
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race \
+  .venv/bin/python -m racing.algorithms.online_mcts.benchmark \
+  --workers 2 --output Build/online-mcts/benchmark-2
+```
+
+Repeat with workers 1, 4 and 8, using a new output directory each time. Add `--synchronized` only for a separate matched comparison. The benchmark simulates 60 seconds, excludes the first ten seconds from frame percentiles, and hashes every native state, action and line/profile assignment at 120 Hz. Whole-run wall time includes trace hashing; frame timings exclude hashing, telemetry and rendering. The settings match the previous ten-car race: seed 7, staggered grid, 12-second horizon, 0.5-second tail choices, 16 simulations and loss multiplier 0.75.
+
+Fixed-count trace equality does not apply to time-limited search: changing available wall time can change the number of simulations. No GPU kernels or simulator changes are included.
+
+The measured 60-second, ten-car controls have these timings:
+
+| Schedule and implementation | Wall, s | Frame p99, ms |
+| --- | ---: | ---: |
+| Original serial | 162.15 | 111.08 |
+| Final serial control | 127.78 | 98.44 |
+| Native search threads, 4 | 119.83 | 98.50 |
+
+Native threading adds about 6% throughput over cached serial execution under the normal decision schedule. Most of the total 26% runtime reduction comes from reuse. Frame p99 is unchanged by threading, and observed maxima vary. The rejected whole-driver thread variant took 127.77 seconds and produced a 284 ms maximum frame.
+
+Synchronized decisions have their own matched controls:
+
+| Workers | Wall, s | Frame p99, ms | CPU / wall |
+| --- | ---: | ---: | ---: |
+| 1 | 124.01 | 332.22 | 1.00 |
+| 4 | 71.89 | 152.08 | 2.61 |
+| 8 | 66.89 | 134.54 | 3.35 |
+| 10 | 69.64 | 136.32 | 3.34 |
+
+Eight workers gave the best synchronized throughput, about 1.85 times the synchronized serial control. Ten workers added no benefit. Even the fastest run took longer than simulated time, and its 135 ms p99 frame cost remains above the 16.7 ms budget for 60 Hz before rendering. The default remains serial with staggered decisions; threaded and synchronized modes are explicit options.
+
+Every staggered run matches the original native-state/action/line trace exactly at 120 Hz, including the first two passes. All synchronized traces match their own serial control exactly. They differ from the staggered control because decision phases changed. These short timing trials do not replace a ten-lap reliability evaluation.
+
+`make python-check` passes mypy, Ruff and all 100 tests. Sampled total machine memory peaked at 6.59 GB; process RSS remained below 99 MB. Additional experiment storage is 4.762 GB. Both limits remain satisfied.
+
+[`performance_results.json`](performance_results.json) preserves timings, protocol, resource measurements and trace/library hashes. See the [CPU performance report](http://darkmac:1516/cs238-mcts-performance.html).

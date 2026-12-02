@@ -84,15 +84,16 @@ class MCTSDriver(RacingLineDriver):
 
     def path(self, station: float) -> tuple[float, float]:
         a = self.bank.sample(self.source, station)
-        b = self.bank.sample(self.target, station)
+        b = a if self.source == self.target else self.bank.sample(self.target, station)
         weight = self.fraction(station)
         return a[0] + (b[0] - a[0]) * weight, a[1] + (b[1] - a[1]) * weight
 
     def sample(self, station: float) -> tuple[float, float, float]:
         a = self.bank.sample(self.source, station)
-        b = self.bank.sample(self.target, station)
+        b = a if self.source == self.target else self.bank.sample(self.target, station)
         weight = self.fraction(station)
-        x, y = self.path(station)
+        x = a[0] + (b[0] - a[0]) * weight
+        y = a[1] + (b[1] - a[1]) * weight
         speed = a[2] if weight == 0 else b[2] if weight == 1 else min(a[2], b[2])
         if 0 < weight < 1:
             before, after = self.path(station - 4), self.path(station + 4)
@@ -169,7 +170,7 @@ class MCTSDriver(RacingLineDriver):
             probabilities[index - 1] = belief.probabilities
         return state, probabilities
 
-    def decide(self, observation: Observation) -> None:
+    def decision_state(self, observation: Observation) -> tuple[FloatArray, FloatArray]:
         update_beliefs(self.bank, self.beliefs, observation)
         if self.prediction is not None:
             station_error = abs(
@@ -191,8 +192,11 @@ class MCTSDriver(RacingLineDriver):
                 default=0.0,
             )
             self.model_error = (station_error, speed_error, opponent_error)
-        state, probabilities = self.state(observation)
-        decision = self.planner.search(state, probabilities, self.seed + self.stats.decisions * 104729)
+        return self.state(observation)
+
+    def apply_decision(
+        self, observation: Observation, state: FloatArray, probabilities: FloatArray, decision: Decision
+    ) -> None:
         self.decision = decision
         intents = np.zeros(len(state), dtype=np.int64)
         if len(self.beliefs):
@@ -214,6 +218,11 @@ class MCTSDriver(RacingLineDriver):
             self.stats.switches += 1
         if self.mode:
             self.stats.boost_decisions += 1
+
+    def decide(self, observation: Observation) -> None:
+        state, probabilities = self.decision_state(observation)
+        decision = self.planner.search(state, probabilities, self.seed + self.stats.decisions * 104729)
+        self.apply_decision(observation, state, probabilities, decision)
 
     def following_speed(self, observation: Observation) -> float:
         car = observation.ego
@@ -283,7 +292,7 @@ class MCTSDriver(RacingLineDriver):
             self.stats.recovery_seconds += observation.dt
         return limit
 
-    def act(self, observation: Observation) -> Action:
+    def update_progress(self, observation: Observation) -> None:
         car = observation.ego
         if self.last_station is None:
             self.progress = car.station
@@ -292,6 +301,9 @@ class MCTSDriver(RacingLineDriver):
         self.last_station = car.station
         if self.source != self.target and self.progress >= self.switch_start + self.switch_length:
             self.source = self.target
+
+    def act(self, observation: Observation) -> Action:
+        self.update_progress(observation)
         if observation.time + 1e-7 >= self.next_decision:
             if self.options.planning:
                 self.decide(observation)
@@ -299,6 +311,10 @@ class MCTSDriver(RacingLineDriver):
                 update_beliefs(self.bank, self.beliefs, observation)
                 self.mode = int(self.eligible(observation))
             self.next_decision = observation.time + self.options.decision_seconds
+        return self.control(observation)
+
+    def control(self, observation: Observation) -> Action:
+        car = observation.ego
         self.mode = int(self.eligible(observation))
         desired_cap = self.options.boost_speed_kmh if self.mode else self.options.normal_speed_kmh
         self.speed_cap = desired_cap / 3.6
