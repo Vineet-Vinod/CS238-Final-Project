@@ -127,3 +127,50 @@ Combined frame p99 ranges from 11.0 to 33.0 ms across seeds. Seed 73 includes a 
 `study_results.json` preserves exact options, phases, failures, search coverage, timings and trace hashes. All three repeated baseline race CSVs match the previous implementation byte for byte. See the [full comparison and replays](http://darkmac:1516/cs238-mcts-horizon-study.html).
 
 Validation: `make python-check` passes mypy, Ruff and all 92 tests. Sampled machine memory peaked at 6.23 GB, and total additional local experiment storage after report generation is 4.73 GB, within the 10 GB / 5 GB limits.
+
+## Passing candidate priority
+
+`--passing-prior` reserves search and comparison slots for up to one passing line on each side of the nearest car ahead. It applies only at the current root, while a line change is feasible and the forward gap is greater than 8 m and at most 120 m. Five samples over the next 100 m must keep the target line at least 2.9 m to the same side of the modeled opponent path. The existing speed/change/lap-time ranking picks the best qualifying line on each side.
+
+The incumbent, reference and current target remain available. Preferred lines enter the root early and take priority within the existing three alternative-policy comparisons. The planner still uses 16 tree simulations, at most 17 nodes and three comparison particles. Preferred actions must beat the incumbent's paired value. This changes allocation within the budget; it does not certify a safe maneuver or change collision safeguards.
+
+Reproduce the candidate comparison with:
+
+```bash
+make ai-build mcts-build
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race \
+  uv run --no-sync python -m racing.algorithms.online_mcts.study \
+  --variants baseline passing combined combined-passing --seeds 7 19 41 73 101 \
+  --output Build/online-mcts/passing-study
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race \
+  uv run --no-sync python -m racing.algorithms.online_mcts.study \
+  --variants baseline passing --seeds 233 317 \
+  --output Build/online-mcts/passing-study
+```
+
+The first five seeds informed earlier work. Seeds 233 and 317 were reserved before priority-trial results. Each configuration pair differs only in `passing_prior`. The experiment logs preferred line IDs and reports whether they were visited, compared and selected. The static corridor audit remains a separate diagnostic using recorded target lines; priority uses the current belief sample and observed lateral residual, without reading hidden simulator intent.
+
+The flag remains disabled by default. In failed priority runs, recent merges received positive rollout scores, then the forecasts became strongly negative after both cars were already committed to blends. More candidate coverage therefore needs to be assessed alongside contacts and clean complete stints.
+
+The 24-race study records these pass events. DNF means both cars retired after contact; preceding passes do not make that race a successful complete stint.
+
+| Configuration | 7 | 19 | 41 | 73 | 101 | 233 | 317 | Clean races |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default, priority off | 1 | 3 | 1 | 2 | 2 | 1 | 2 DNF | 6/7 |
+| Default, priority on | 2 DNF | 1 DNF | 4 | 2 DNF | 3 | 3 DNF | 2 | 3/7 |
+| Longer/coarse, priority off | 4 | 2 | 3 | 1 | 2 | — | — | 5/5 |
+| Longer/coarse, priority on | 4 | 1 | 1 | 2 | 3 | — | — | 5/5 |
+
+Priority raises default-horizon pass events from 12 to 17, but increases contacts from 1 to 4. The clean completed races contain 10 versus 9 pass events, with different completion counts. With the longer/coarser configuration, priority reduces passes from 12 to 11. This is not a reliable improvement in racing, so the flag stays disabled.
+
+Coverage does improve. Among default-horizon close-following choices, a static corridor is legal in 44.2% and compared in 7.2% without priority, versus 45.4% and 44.4% with priority. Thus roughly 16% versus 98% of legal corridor opportunities reach comparison. Race states differ between policies, so these are observed coverage diagnostics. Every preferred line in the logged close-choice cases was included in the final policy comparison.
+
+The failed cases expose a limit in the current maneuver model. In priority seeds 7 and 19, recent merges had positive paired values, followed by predicted collision values near −500 while both cars remained in active blends. The first prediction error could involve intent inference, the opponent's response or transition dynamics; these traces do not isolate one cause. Better checks before commitment and a safe recovery action during a blend are more useful next experiments than another reward increase.
+
+All ten familiar control race CSVs match the previous implementation byte for byte. `make python-check` passes all 96 tests, mypy and Ruff. New tests cover preferred candidate allocation, unchanged legal actions and search budgets, and exact leader-search behavior. The shared model remains 4.02 MB. `passing_results.json` preserves configurations, raw-event distinctions, failures, coverage, trace hashes, timings and resource measurements.
+
+To make room under the shared storage cap, older generated traces were compressed and every file hash verified before expanded copies were removed. Five archives and their per-file manifests remain under `Build/archives` in the older `discrete-racing` and `online-mcts` worktrees. Source, models and simulator assets were retained. The native memory guard remains active, and the study storage guard includes the five current algorithm experiment worktrees.
+
+See the [passing-priority comparison and replays](http://darkmac:1516/cs238-mcts-passing-prior.html). Contact replays include the exact final native poses when retirement occurred between CSV samples and pause at the final frame.
+
+For this study, sampled native-run machine memory peaked at 5.83 GB. Additional local storage across the five experiment worktrees after report generation is 4.73 GB. Both remain within the 10 GB / 5 GB limits.

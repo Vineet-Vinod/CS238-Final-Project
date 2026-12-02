@@ -39,7 +39,8 @@ enum Setting {
     BodyMargin = 29,
     ReactionSeconds = 30,
     LossPenalty = 31,
-    TailSteps = 32
+    TailSteps = 32,
+    PassingPrior = 33
 };
 constexpr int MaxCars = 16;
 constexpr int MaxLines = 50;
@@ -67,6 +68,7 @@ struct Node {
     std::array<int, MaxActions> counts{};
     std::array<double, MaxActions> sums{};
     std::vector<int> actions;
+    std::array<int, 2> passing{-1, -1};
 };
 struct Comparison {
     double baseline, candidate;
@@ -93,7 +95,7 @@ class Planner {
                  double *output);
 
   private:
-    std::array<double, 33> settings_;
+    std::array<double, 34> settings_;
     const double *paths_, *target_speeds_, *positions_, *offsets_, *speeds_, *factors_, *curvature_, *centre_,
         *node_scales_, *native_laps_, *tracking_errors_;
     std::array<double, 481> stopping_{};
@@ -121,7 +123,8 @@ class Planner {
     bool Contact(const Pose &first, const Pose &second) const;
     State Initial(const double *input, int count, const int *intents) const;
     double Advance(State &state, int action, bool uncertain = true) const;
-    std::vector<int> Actions(const State &state);
+    int PassingSide(const State &state, int line) const;
+    void Actions(const State &state, Node &node, bool root);
     std::uint64_t Observation(const State &state) const;
     int Continuation(const State &state) const;
     double DecisionDuration(const State &state) const;

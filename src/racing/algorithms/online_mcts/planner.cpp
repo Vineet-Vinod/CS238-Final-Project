@@ -408,7 +408,31 @@ double Planner::Advance(State &state, int action, bool uncertain) const {
     }
     return reward;
 }
-std::vector<int> Planner::Actions(const State &state) {
+int Planner::PassingSide(const State &state, int line) const {
+    const auto &ego = state.cars[0];
+    int leader = -1;
+    double nearest = 120;
+    for (int i = 1; i < state.count; ++i) {
+        double gap = Signed(state.cars[i].station, ego.station, settings_[LapLength]);
+        if (gap > 0 && gap <= nearest) {
+            nearest = gap;
+            leader = i;
+        }
+    }
+    if (leader < 0 || nearest <= 8) {
+        return 0;
+    }
+    bool left = true, right = true;
+    for (int step = 0; step <= 4; ++step) {
+        double station = ego.station + step * 25;
+        double separation = Sample(offsets_, line, station) -
+                            Lane(state.cars[leader], station, state.elapsed);
+        left = left && separation >= 2.9;
+        right = right && separation <= -2.9;
+    }
+    return left ? 1 : right ? -1 : 0;
+}
+void Planner::Actions(const State &state, Node &node, bool root) {
     bool boost = Eligible(state, 0);
     std::vector<std::pair<double, int>> ranked;
     const auto &car = state.cars[0];
@@ -444,6 +468,19 @@ std::vector<int> Planner::Actions(const State &state) {
         add(lines_ * static_cast<int>(boost));
     }
     add(car.target + lines_ * static_cast<int>(boost));
+    if (root && settings_[PassingPrior] > 0 && can_change && boost) {
+        for (const auto &item : ranked) {
+            int side = PassingSide(state, item.second % lines_);
+            if (side == 0) {
+                continue;
+            }
+            int slot = side < 0 ? 0 : 1;
+            if (node.passing[slot] < 0) {
+                node.passing[slot] = item.second;
+                add(item.second);
+            }
+        }
+    }
     std::vector<int> rest;
     for (const auto &item : ranked) {
         if (std::find(result.begin(), result.end(), item.second) == result.end()) {
@@ -455,7 +492,7 @@ std::vector<int> Planner::Actions(const State &state) {
         add(rest[index]);
         rest.erase(rest.begin() + static_cast<std::ptrdiff_t>(index));
     }
-    return result;
+    node.actions = std::move(result);
 }
 std::uint64_t Planner::Observation(const State &state) const {
     std::uint64_t hash = 1469598103934665603ULL;
@@ -541,7 +578,7 @@ double Planner::Simulate(State state, int node, int depth) {
         return 0;
     }
     if (nodes_[node].actions.empty()) {
-        nodes_[node].actions = Actions(state);
+        Actions(state, nodes_[node], node == 0);
     }
     int width = std::min(static_cast<int>(nodes_[node].actions.size()),
                          std::max(2, static_cast<int>(std::ceil(2 * std::sqrt(nodes_[node].visits + 1)))));
@@ -626,6 +663,11 @@ void Planner::Search(const double *input, int count, const double *beliefs, std:
         }
     }
     std::sort(proposals.begin(), proposals.end(), [&](int a, int b) {
+        bool a_passing = a == root.passing[0] || a == root.passing[1];
+        bool b_passing = b == root.passing[0] || b == root.passing[1];
+        if (a_passing != b_passing) {
+            return a_passing;
+        }
         if ((a == tree_action) != (b == tree_action)) {
             return a == tree_action;
         }
@@ -680,6 +722,8 @@ void Planner::Search(const double *input, int count, const double *beliefs, std:
     output[6 + lines_ * 6] = baseline_value;
     output[7 + lines_ * 6] = tree_action;
     output[8 + lines_ * 6] = comparisons;
+    output[9 + lines_ * 8] = root.passing[0];
+    output[10 + lines_ * 8] = root.passing[1];
     for (int action = 0; action < lines_ * 2; ++action) {
         output[9 + lines_ * 6 + action] = policy_values[action];
         output[6 + action] = root.counts[action] > 0 ? root.sums[action] / root.counts[action]
@@ -725,7 +769,7 @@ thread_local std::string error;
 }
 extern "C" {
 int mcts_abi_version() {
-    return 7;
+    return 8;
 }
 void *mcts_create(const double *settings, const double *paths, const double *target_speeds,
                   const double *positions, const double *offsets, const double *speeds, const double *factors,

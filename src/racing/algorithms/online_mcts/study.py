@@ -17,6 +17,10 @@ from racing.helpers.config import ROOT
 
 VARIANTS = {
     "baseline": Options(),
+    "passing": Options(passing_prior=True),
+    "combined-passing": Options(
+        horizon_seconds=12, planning_step_seconds=0.5, loss_penalty=0.75, passing_prior=True
+    ),
     "coarse": Options(planning_step_seconds=0.5),
     "horizon": Options(horizon_seconds=12, planning_step_seconds=0.5),
     "yield": Options(loss_penalty=0.75),
@@ -130,6 +134,10 @@ def analyze(directory: Path, bank: Bank) -> dict[str, float]:
             "close_choice_corridor_available",
             "close_choice_corridor_legal",
             "close_choice_corridor_selected",
+            "close_choices_with_priority",
+            "close_priority_all_visited",
+            "close_priority_all_compared",
+            "close_priority_selected",
         ]
     }
     with (directory / "decisions.csv").open() as stream:
@@ -155,6 +163,13 @@ def analyze(directory: Path, bank: Bank) -> dict[str, float]:
             legal = [int(line) for line in row["legal_lines"].split()]
             visited = [int(line) for line in row["visited_lines"].split()]
             evaluated = [int(line) for line in row["evaluated_lines"].split()]
+            preferred = [int(line) for line in row.get("passing_prior_lines", "").split()]
+            if preferred:
+                candidate_counts["close_choices_with_priority"] += 1
+                candidate_counts["close_priority_all_visited"] += float(set(preferred) <= set(visited))
+                candidate_counts["close_priority_all_compared"] += float(set(preferred) <= set(evaluated))
+                candidate_counts["close_priority_selected"] += float(int(row["target"]) in preferred)
+
             candidate_counts["close_choice_decisions"] += 1
             candidate_counts["close_choice_legal_sum"] += int(row["legal_count"])
             candidate_counts["close_choice_visited_sum"] += len(visited)
@@ -212,7 +227,10 @@ def lane_report(bank: Bank) -> dict[str, object]:
 
 
 def check_storage() -> None:
-    worktrees = [ROOT, ROOT.parent / "online-mcts", ROOT.parent / "discrete-racing"]
+    worktrees = [
+        ROOT.parent / name
+        for name in ["discrete-racing", "online-mcts", "mcts-horizon", "continuous-mpc", "mcts-passing-prior"]
+    ]
     existing = [str(path) for path in worktrees if path.exists()]
     usage = subprocess.check_output(["du", "-s", "-B1", *existing], text=True)
     additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
@@ -222,7 +240,12 @@ def check_storage() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--variants", nargs="+", choices=VARIANTS, default=list(VARIANTS))
+    parser.add_argument(
+        "--variants",
+        nargs="+",
+        choices=VARIANTS,
+        default=["baseline", "coarse", "horizon", "yield", "combined"],
+    )
     parser.add_argument("--seeds", nargs="+", type=int, default=[7, 19, 41])
     parser.add_argument("--output", type=Path, default=ROOT / "Build/online-mcts/horizon-study")
     args = parser.parse_args()

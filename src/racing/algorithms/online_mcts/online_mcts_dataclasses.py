@@ -87,6 +87,7 @@ class Decision:
     tree_action: int
     comparison_samples: int
     policy_values: FloatArray
+    passing_actions: IntArray
 
 
 @dataclass(frozen=True)

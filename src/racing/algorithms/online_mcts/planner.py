@@ -60,6 +60,7 @@ class NativePlanner:
                 0.2,
                 options.loss_penalty,
                 round(options.planning_step_seconds / options.decision_seconds),
+                int(options.passing_prior),
             ],
             dtype=np.float64,
         )
@@ -69,7 +70,7 @@ class NativePlanner:
         try:
             self._library.mcts_abi_version.argtypes = []
             self._library.mcts_abi_version.restype = ctypes.c_int
-            if self._library.mcts_abi_version() != 7:
+            if self._library.mcts_abi_version() != 8:
                 raise RuntimeError("Incompatible MCTS library; run make mcts-build")
         except AttributeError as error:
             raise RuntimeError("MCTS library is stale; run make mcts-build") from error
@@ -153,7 +154,7 @@ class NativePlanner:
         state = np.ascontiguousarray(state)
         probabilities = np.ascontiguousarray(probabilities)
         actions = len(self.bank.offsets) * 2
-        output = np.zeros(9 + actions * 4)
+        output = np.zeros(11 + actions * 4)
         pointer = ctypes.POINTER(ctypes.c_double)
         if not self._library.mcts_search(
             self._handle,
@@ -177,7 +178,8 @@ class NativePlanner:
             float(output[6 + actions * 3]),
             int(output[7 + actions * 3]),
             int(output[8 + actions * 3]),
-            output[9 + actions * 3 :].copy(),
+            output[9 + actions * 3 : 9 + actions * 4].copy(),
+            output[-2:].astype(np.int64),
         )
 
     def predict(

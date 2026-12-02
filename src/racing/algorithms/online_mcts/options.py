@@ -26,6 +26,7 @@ class Options(BaseModel):
     boost_speed_kmh: float = Field(default=352, ge=100, le=400)
     normal_speed_penalty_kmh: float = Field(default=30, ge=0, le=100)
     boost_distance_m: float = Field(default=500, gt=0, le=2000)
+    passing_prior: bool = False
     planning: bool = True
     synchronized: bool = False
 

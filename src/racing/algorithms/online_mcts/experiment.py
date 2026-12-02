@@ -161,6 +161,7 @@ def run(options: RunOptions) -> dict[str, object]:
                 "legal_lines",
                 "visited_lines",
                 "evaluated_lines",
+                "passing_prior_lines",
             ]
         )
         belief_stream = stack.enter_context((output / "beliefs.csv").open("w", newline=""))
@@ -230,6 +231,11 @@ def run(options: RunOptions) -> dict[str, object]:
                             " ".join(
                                 str(int(action) % options.planner.trajectories)
                                 for action in np.flatnonzero(np.isfinite(decision.policy_values))
+                            ),
+                            " ".join(
+                                str(int(action) % options.planner.trajectories)
+                                for action in decision.passing_actions
+                                if action >= 0
                             ),
                         ]
                     )
@@ -344,6 +350,7 @@ def run(options: RunOptions) -> dict[str, object]:
             "pass_reward": options.planner.pass_reward,
             "switch_cost": options.planner.switch_cost,
             "loss_penalty": options.planner.loss_penalty,
+            "passing_prior": options.planner.passing_prior,
             "normal_speed_kmh": options.planner.normal_speed_kmh,
             "boost_speed_kmh": options.planner.boost_speed_kmh,
             "normal_speed_penalty_kmh": options.planner.normal_speed_penalty_kmh,
@@ -431,6 +438,7 @@ def main() -> int:
     parser.add_argument("--boost-speed-kmh", type=float, default=352)
     parser.add_argument("--boost-distance-m", type=float, default=500)
     parser.add_argument("--normal-speed-penalty-kmh", type=float, default=30)
+    parser.add_argument("--passing-prior", action="store_true")
     parser.add_argument("--fixed", action="store_true")
     parser.add_argument("--synchronized", action="store_true")
     parser.add_argument(
@@ -453,6 +461,7 @@ def main() -> int:
         "boost_speed_kmh": args.pop("boost_speed_kmh"),
         "boost_distance_m": args.pop("boost_distance_m"),
         "normal_speed_penalty_kmh": args.pop("normal_speed_penalty_kmh"),
+        "passing_prior": args.pop("passing_prior"),
         "planning": not args.pop("fixed"),
         "synchronized": args.pop("synchronized"),
     }

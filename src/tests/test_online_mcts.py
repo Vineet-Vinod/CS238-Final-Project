@@ -447,3 +447,33 @@ def test_passing_corridor_must_stay_on_one_side(mcts_bank: Bank) -> None:
     count, penalty = corridors(bank, leader=0, sample=0)
     assert count == 0
     assert math.isnan(penalty)
+
+
+@pytest.mark.parametrize("speed", [20, 70, 90])
+def test_passing_candidates_get_search_and_comparison_slots(mcts_bank: Bank, speed: int) -> None:
+    state = scene(mcts_bank, speed=speed, gap=40)
+    probabilities = np.zeros((1, 50))
+    probabilities[0, 0] = 1
+    baseline = NativePlanner(mcts_bank, Options()).search(state, probabilities, 7)
+    decision = NativePlanner(mcts_bank, Options(passing_prior=True)).search(state, probabilities, 7)
+    passing = decision.passing_actions[decision.passing_actions >= 0]
+    assert 1 <= len(passing) <= 2
+    assert np.array_equal(decision.legal, baseline.legal)
+    assert np.all(decision.legal[passing] == 1)
+    assert np.all(decision.visits[passing] > 0)
+    assert np.all(np.isfinite(decision.policy_values[passing]))
+    assert np.sum(np.isfinite(decision.policy_values)) <= 4
+    assert decision.nodes <= 17
+    assert decision.iterations == baseline.iterations == 16
+
+
+def test_passing_prior_does_not_change_the_leaders_search(mcts_bank: Bank) -> None:
+    state = scene(mcts_bank, speed=70, gap=-40)
+    probabilities = np.zeros((1, 50))
+    probabilities[0, 0] = 1
+    baseline = NativePlanner(mcts_bank, Options()).search(state, probabilities, 7)
+    decision = NativePlanner(mcts_bank, Options(passing_prior=True)).search(state, probabilities, 7)
+    assert np.all(decision.passing_actions == -1)
+    assert decision.action == baseline.action
+    assert np.array_equal(decision.visits, baseline.visits)
+    assert np.array_equal(decision.policy_values, baseline.policy_values, equal_nan=True)
