@@ -582,6 +582,6 @@
     "libphysics.so": "d222e79effa2b3dfaddf0aa215b0dad0951cdbe53872ad39f7206695d492104e",
     "libmcts.so": "8c081f37f326a96eb8af0d13c1ec82e8d68a92904d9a5290cedaa1d29cc1e3b0"
   },
-  "fixture_sha256": "9f6e21ac378f9dda7a1c556881a2576cc62b764c6e6de586b4f65226bffb2396",
+  "fixture_sha256": "62575e312a24faf95d253d9dbb610eaae9a2581e935edb8d536d1f56fb7259b0",
   "development_checks": "An earlier guard stalled in two development races. It was rejected; the final guard uses physical lateral separation and a non-deadlocking fallback. Those development outcomes are excluded from protected_races."
 }
