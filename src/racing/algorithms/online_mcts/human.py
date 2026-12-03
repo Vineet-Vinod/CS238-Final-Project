@@ -24,7 +24,7 @@ from racing.helpers.session import run_session
 
 class HumanOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
-    cap_kmh: float = Field(default=300, ge=100, le=352)
+    cap_kmh: float = Field(default=352, ge=100, le=352)
     budget_ms: float = Field(default=4, ge=0, le=20)
     laps: int = Field(default=3, ge=1, le=10)
     seed: int = Field(default=7, ge=0, le=4294967279)
@@ -138,7 +138,7 @@ def run_recorded(config: RaceConfig) -> RaceResult:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cap-kmh", type=float, default=300)
+    parser.add_argument("--cap-kmh", type=float, default=352)
     parser.add_argument("--budget-ms", type=float, default=4)
     parser.add_argument("--laps", type=int, default=3)
     parser.add_argument("--seed", type=int, default=7)

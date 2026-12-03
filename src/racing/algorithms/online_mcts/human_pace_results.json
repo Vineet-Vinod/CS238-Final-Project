@@ -1,0 +1,2036 @@
+{
+  "protocol": {
+    "parent_commit": "22df97d5ee48fc0c87ea05f373e43bd939e94607",
+    "seeds": [
+      7,
+      19,
+      41
+    ],
+    "laps": 3,
+    "initial_gap_m": 7,
+    "proxy_cap_kmh": 310,
+    "proxy_planning": false,
+    "ai_budget_ms": 4,
+    "normal_speed_penalty_kmh": 0,
+    "pass_clearance_m": 5,
+    "proxy_flying_lap_seconds": 85,
+    "probe_seed": 42,
+    "probe_seconds": 100,
+    "limitations": [
+      "The proxy follows a repeatable line and has a lower straight cap than the human. This is not an interactive human validation.",
+      "Headless timing excludes rendering and input; human validation still uses the previously tested 30 FPS cap.",
+      "Soft search budgets can change iteration counts between runs.",
+      "Changing the cap did not produce passes in these nine races. No overtaking improvement is claimed.",
+      "The no-deadline diagnostic lasts 100 seconds, not a full three-lap race.",
+      "Opponent rollout profiles share the ego speed settings; its contribution to the passing failure is an untested inference."
+    ]
+  },
+  "observed_human_race": {
+    "result": {
+      "seed": 7,
+      "steps": 31959,
+      "simulated_seconds": 266.325,
+      "reason": "finished",
+      "racers": [
+        {
+          "name": "human",
+          "algorithm": "human",
+          "laps": [
+            {
+              "seconds": 92.35309728809928,
+              "valid": false
+            },
+            {
+              "seconds": 86.44914577164243,
+              "valid": false
+            },
+            {
+              "seconds": 85.13538093503044,
+              "valid": true
+            }
+          ],
+          "finished": true,
+          "failure": "",
+          "elapsed_seconds": 263.94166666666666,
+          "distance_metres": 17673.34952581022,
+          "contact_count": 0
+        },
+        {
+          "name": "AI",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "laps": [
+            {
+              "seconds": 91.32927380356851,
+              "valid": true
+            },
+            {
+              "seconds": 87.24966396054339,
+              "valid": true
+            },
+            {
+              "seconds": 86.21248098875584,
+              "valid": true
+            }
+          ],
+          "finished": true,
+          "failure": "",
+          "elapsed_seconds": 266.325,
+          "distance_metres": 17680.38209414482,
+          "contact_count": 0
+        }
+      ]
+    },
+    "reply_interval_p99_ms": 33.77931011025794,
+    "artifacts": {
+      "unreal-launch.log": "d983f5a2c399423c1076c970eb6a0f5f42384cef131c62b0b7d95224b7e34540",
+      "AI-decisions.csv": "6d7906dfe4f891758c48dc52641cb1a2d0eaf42599ca07340aa08acb385c5481",
+      "timings.csv": "978cc0d8127731e6a6a3ca3d04c2bf1c46b3fce70b3e8161c6d2bfd44838cfcc",
+      "results.json": "fa3ee122d8731920c19cec83c7c07f8527e919336b99a4e1080f2f3f8fad3dbb",
+      "config.json": "edcf08a9d6983d912ff751d913024cc870724506019d24caa4fac31ed1171279",
+      "human.csv": "5b73e0d60ad949f1264c0096e1843ef50108760807bfbfa0c5cf2b4cf1681bab",
+      "AI.csv": "e28a495c7189626663fb4322bdcf105206fa6aa77a11e4af8c225486c77b6232",
+      "states.bin.gz": "ce6334ae3d914af451307d2708fa20ac1754343180c7ea5cefba5ff634e284f4",
+      "unreal.log": "636cce0c9da87175dd84070749210cfafb53f3e43cb044834d7d6c1b2c9c17fb",
+      "resources.json": "41aba0439e0686bedb8b9d70b01cfdd026d3e466e1784cce9e67d40954c236a7"
+    }
+  },
+  "runs": [
+    {
+      "cap_kmh": 300,
+      "seed": 7,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 7,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-300-seed-7",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 7,
+        "steps": 31668,
+        "simulated_seconds": 263.9,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.96814884191014,
+                "valid": true
+              },
+              {
+                "seconds": 86.20012211502211,
+                "valid": true
+              },
+              {
+                "seconds": 86.20073961693902,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 263.9,
+            "distance_metres": 17680.388787150383,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        298.90670955882354
+      ],
+      "resources": {
+        "peak_python_resident_kib": 66972,
+        "wall_seconds_including_wait_and_pause": 13.348510909010656,
+        "simulation_compute_seconds": 12.912229982990539,
+        "compute_frame_ms": {
+          "count": 7917,
+          "p50": 1.0752019879873842,
+          "p99": 5.635970227885991,
+          "max": 8.349826995981857,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "8b9a0be807fa22c9cb4c52151a6549c230debf228c0c3f6d9b29de95499ba986",
+        "results.json": "acf59f2a27fa1b96833f1755fe7aeffaacb255d891d98f65b567cd9e7baf2b9b",
+        "config.json": "1b5c56b0c39d4e4e93256f41c9b6e348c9bf4b1507ab43d45226683042118b5d",
+        "proxy.csv": "be508caa00603ccc734a76f1b4eaa1746f5a7518e8e1d851d87181dde58c37e6",
+        "AI.csv": "b17d718aa4d00c4bc97cec9238f4e0ead5d06d2a0111d04b65755490e054f9f1",
+        "resources.json": "e2e7afbddce774ba8399b96a174c9ed633dd9ce80bd8eaa33f2d5f5db198c4f6"
+      }
+    },
+    {
+      "cap_kmh": 320,
+      "seed": 7,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 320.0,
+              "boost_speed_kmh": 320.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 7,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-320-seed-7",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 7,
+        "steps": 31214,
+        "simulated_seconds": 260.1166666666667,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.59356023101675,
+                "valid": true
+              },
+              {
+                "seconds": 85.02678713814029,
+                "valid": true
+              },
+              {
+                "seconds": 84.9627925518119,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 260.1166666666667,
+            "distance_metres": 17680.63685721159,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        318.79873621323526
+      ],
+      "resources": {
+        "peak_python_resident_kib": 69412,
+        "wall_seconds_including_wait_and_pause": 13.974809300998459,
+        "simulation_compute_seconds": 13.521364839980379,
+        "compute_frame_ms": {
+          "count": 7804,
+          "p50": 1.1565360036911443,
+          "p99": 5.851854578068014,
+          "max": 11.222787026781589,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "f7915ae15dd5002e61a615552ce269502f83800b220295f2d53a2bfa9770136f",
+        "results.json": "6e90cd2d78ccecc55dde0194c9ff9656082307551517f523b618e35cb6ff1d4c",
+        "config.json": "15234273df7385570461ee80a50175e8aed7941a314fa9d90f1fd699dec69ab1",
+        "proxy.csv": "3c5b853346a917cdd3d9218be50a7ceb4478829ef16eded4c1d46d12950df1ab",
+        "AI.csv": "302aace92046f4213a1f6e994ac3be85568e4eb4a81907fb5ed614c822d0bd15",
+        "resources.json": "91e7559d40577a2ab384b4b007114a8cfe7c3c28cd9217a7cddee5498ee77897"
+      }
+    },
+    {
+      "cap_kmh": 300,
+      "seed": 19,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 19,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-300-seed-19",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 19,
+        "steps": 31754,
+        "simulated_seconds": 264.6166666666667,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 90.68253273562364,
+                "valid": true
+              },
+              {
+                "seconds": 86.20066857651855,
+                "valid": true
+              },
+              {
+                "seconds": 86.20070383751067,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 264.6166666666667,
+            "distance_metres": 17680.528927743435,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        298.90670955882354
+      ],
+      "resources": {
+        "peak_python_resident_kib": 69412,
+        "wall_seconds_including_wait_and_pause": 13.263488978001988,
+        "simulation_compute_seconds": 12.821042801544536,
+        "compute_frame_ms": {
+          "count": 7939,
+          "p50": 1.0528360435273498,
+          "p99": 5.532865707646124,
+          "max": 9.148921992164105,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "bd1a6b65e911265549a23831802f71e1938b2c49020689cd72c551a19a0985e8",
+        "results.json": "963f7383a3d051076f5196a071776ada3ef1730d7494bd397f17bb57b601fc59",
+        "config.json": "25ddb5fad55108fe47b133faff52ce2d4f11bd4db1a8a849e7bc1e74b68ea376",
+        "proxy.csv": "655f1a94580791bc51db5f3ca4e12582c4e485d83eefa28486b1aa380a68d585",
+        "AI.csv": "4dc6aa3090c2d28f969546b0e6a3b2374aa108ad882e1c83e2a64f9122b8506e",
+        "resources.json": "eda20042297460fd3a0641922c372344eb6e3e7162e4801916095291fc6500aa"
+      }
+    },
+    {
+      "cap_kmh": 320,
+      "seed": 19,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 320.0,
+              "boost_speed_kmh": 320.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 19,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-320-seed-19",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 19,
+        "steps": 31304,
+        "simulated_seconds": 260.8666666666667,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.63689857615722,
+                "valid": true
+              },
+              {
+                "seconds": 85.219027436275,
+                "valid": true
+              },
+              {
+                "seconds": 85.48103914931845,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 260.8666666666667,
+            "distance_metres": 17680.292091190815,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        318.80176068474265
+      ],
+      "resources": {
+        "peak_python_resident_kib": 70564,
+        "wall_seconds_including_wait_and_pause": 13.769055646000197,
+        "simulation_compute_seconds": 13.326959031808656,
+        "compute_frame_ms": {
+          "count": 7826,
+          "p50": 1.1352995061315596,
+          "p99": 5.725974748202134,
+          "max": 6.488657993031666,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "efd5b417b3f327a5a5a1e64af6d047d415623f6868b483fe1b64dd53385a32f2",
+        "results.json": "cf970dbe70f8ee0bb338b6a8da4c43f1ba4887857e534c25197fe696ead19b60",
+        "config.json": "3520955c9d50abf6841c669e823cb6550bee9f1a3ca51a09105c712b451b528d",
+        "proxy.csv": "bfa2502a6ae833382ae40ab37e4fde5086497c9e03a0926b0a598b16115e53f4",
+        "AI.csv": "cae768d52db150dda460ec73dbff4bbb3da411e6f48c738dd66e08e1d2392edd",
+        "resources.json": "4af38686aad07cf281a6a21247ed425ada85b28744da29a2d06ffdc51e8ce375"
+      }
+    },
+    {
+      "cap_kmh": 300,
+      "seed": 41,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 300.0,
+              "boost_speed_kmh": 300.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 41,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-300-seed-41",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 41,
+        "steps": 31668,
+        "simulated_seconds": 263.9,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.96745823799702,
+                "valid": true
+              },
+              {
+                "seconds": 86.19984123867395,
+                "valid": true
+              },
+              {
+                "seconds": 86.2006320216089,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 263.9,
+            "distance_metres": 17680.477942556143,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        298.9066837086397
+      ],
+      "resources": {
+        "peak_python_resident_kib": 70564,
+        "wall_seconds_including_wait_and_pause": 13.599060463981004,
+        "simulation_compute_seconds": 13.15254338120576,
+        "compute_frame_ms": {
+          "count": 7917,
+          "p50": 1.1031510075554252,
+          "p99": 5.647184104891494,
+          "max": 8.764324011281133,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "e13b3c319eb076dcd5e46dbff2bed35dbd4dc72623f2e5506fee3aaa554d0deb",
+        "results.json": "8031ef5ac8ec1743a8e4658cdb95e5e2347f76c92192296ef44ad38d15c7f307",
+        "config.json": "349a9759d074cfa40bfd56ca80d7d06a16d8703ab711063506214649c8782acb",
+        "proxy.csv": "be508caa00603ccc734a76f1b4eaa1746f5a7518e8e1d851d87181dde58c37e6",
+        "AI.csv": "5671ec9212bf0b8d6bf06d1effb541accedd7401455e6ad7afc9e13c3214f368",
+        "resources.json": "0ff7d77840c33a69f7156863803547b10385c10e6e1a7389aef9e38d49dacc28"
+      }
+    },
+    {
+      "cap_kmh": 320,
+      "seed": 41,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 320.0,
+              "boost_speed_kmh": 320.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 41,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-320-seed-41",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 41,
+        "steps": 31279,
+        "simulated_seconds": 260.6583333333333,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.59024963688142,
+                "valid": true
+              },
+              {
+                "seconds": 84.99398560666442,
+                "valid": true
+              },
+              {
+                "seconds": 85.53984942259079,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 260.6583333333333,
+            "distance_metres": 17680.700371086597,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        318.80173483455883
+      ],
+      "resources": {
+        "peak_python_resident_kib": 70564,
+        "wall_seconds_including_wait_and_pause": 13.873502759000985,
+        "simulation_compute_seconds": 13.422419016977074,
+        "compute_frame_ms": {
+          "count": 7820,
+          "p50": 1.1740425252355635,
+          "p99": 5.784786267322487,
+          "max": 9.322005062131211,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "cb2b7b541139664e8d92e99581213da30bd976721d03aa28a70fabb64a752356",
+        "results.json": "de3f45fb2e963044df67f97581cc444d342c5b1224dab7da5b37ca2c8ebfa210",
+        "config.json": "a3117731eae83a966964c3799fb173c9e07695b986f0c7911036eb1f83d4a09b",
+        "proxy.csv": "93fa267674dbde1b69a60179cefea996bf9962b76ee1e26a043024a13c5b7064",
+        "AI.csv": "dd85170255c8850eb3d23de74e41733001e4903ed2bbc15488f340707d78c92f",
+        "resources.json": "d5fe2a0152554f8f8cd547efdaea92204e96ac9eb446887e7de9121ae6089d80"
+      }
+    },
+    {
+      "cap_kmh": 352,
+      "seed": 7,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 352.0,
+              "boost_speed_kmh": 352.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 7,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-352-seed-7",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 7,
+        "steps": 31222,
+        "simulated_seconds": 260.18333333333334,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.57940174420014,
+                "valid": true
+              },
+              {
+                "seconds": 84.99949200250019,
+                "valid": true
+              },
+              {
+                "seconds": 85.0701735188683,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 260.18333333333334,
+            "distance_metres": 17680.70867460966,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        351.92675494025735
+      ],
+      "resources": {
+        "peak_python_resident_kib": 67308,
+        "wall_seconds_including_wait_and_pause": 13.482260971999494,
+        "simulation_compute_seconds": 13.045638512208825,
+        "compute_frame_ms": {
+          "count": 7806,
+          "p50": 1.1294595169601962,
+          "p99": 5.690379114821553,
+          "max": 6.54684699838981,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "eb3adc586e56e9dec217bc38cad5aaac5a5e3635aecdaa160f43378e352e8d79",
+        "results.json": "2f0268ee8b0d9e61ad23a4e4ab102653d8da406aa0f10fda1676deb635220add",
+        "config.json": "741c586907aa49d628c2739e1023ff7e3882881c1127e739a286a73de941e82c",
+        "proxy.csv": "cf28c9bc24581d4df8d42699f19c062624ac2a9987344e606c9912db4e1829aa",
+        "AI.csv": "ef6ca11821a373f80d522ea8d2309064c13d17d2cff00cb22995b2eb2f79d4ab",
+        "resources.json": "b1bd06145c3bba6fbef69a9a734ac8c9c08873408501c8127d259c32986c4346"
+      }
+    },
+    {
+      "cap_kmh": 352,
+      "seed": 19,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 352.0,
+              "boost_speed_kmh": 352.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 19,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-352-seed-19",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 19,
+        "steps": 31213,
+        "simulated_seconds": 260.10833333333335,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.57926524073996,
+                "valid": true
+              },
+              {
+                "seconds": 84.9999659801503,
+                "valid": true
+              },
+              {
+                "seconds": 85.00050036065383,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 260.10833333333335,
+            "distance_metres": 17680.19677849114,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        351.92109375
+      ],
+      "resources": {
+        "peak_python_resident_kib": 69464,
+        "wall_seconds_including_wait_and_pause": 13.824950017005904,
+        "simulation_compute_seconds": 13.370474023511633,
+        "compute_frame_ms": {
+          "count": 7804,
+          "p50": 1.171624506241642,
+          "p99": 5.8718414430040875,
+          "max": 7.60644901311025,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "157d567185c4a44b756598db069a58239c45873a40e47b81295a28bcd0251421",
+        "results.json": "e1faed00ce127e78f8ced326aaaee7c2b17d0ebf950a9a805e9f541d914a1944",
+        "config.json": "97864cfa773c575f1c128386123573bc9f6473cb1d473dd112066ee69a5cd916",
+        "proxy.csv": "3c5b853346a917cdd3d9218be50a7ceb4478829ef16eded4c1d46d12950df1ab",
+        "AI.csv": "c35375db29b01eab60a5b5402f91f370820de95ee211909982a40fb0e01b4871",
+        "resources.json": "459355ea6eda9395038504c7ecc558a510c24a809d66c01661b4d19fa6c24a3f"
+      }
+    },
+    {
+      "cap_kmh": 352,
+      "seed": 41,
+      "config": {
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 6.0,
+              "planning_step_seconds": 0.1,
+              "iterations": 16,
+              "budget_ms": 0.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 1.0,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 310.0,
+              "boost_speed_kmh": 310.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": false,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "line": null,
+            "parameters": {
+              "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+              "trajectories": 50,
+              "initial_line": 0,
+              "decision_seconds": 0.1,
+              "horizon_seconds": 12.0,
+              "planning_step_seconds": 0.5,
+              "iterations": 16,
+              "budget_ms": 4.0,
+              "opponent_switch_rate": 0.15,
+              "exploration": 3.0,
+              "pass_reward": 2.0,
+              "loss_penalty": 0.75,
+              "collision_penalty": 500.0,
+              "switch_cost": 0.8,
+              "normal_speed_kmh": 352.0,
+              "boost_speed_kmh": 352.0,
+              "normal_speed_penalty_kmh": 0.0,
+              "boost_distance_m": 500.0,
+              "passing_prior": false,
+              "planning": true,
+              "side_clearance": true,
+              "synchronized": false
+            }
+          }
+        ],
+        "laps": 3,
+        "mode": "headless",
+        "seed": 41,
+        "seconds": 400.0,
+        "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/cap-352-seed-41",
+        "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+        "collisions": "dnf",
+        "fail_on_invalid": true,
+        "opponent_range": 10000.0,
+        "follow": null,
+        "telemetry": true,
+        "wait_for_human": false,
+        "live_pacing": "send",
+        "render_fps": 30,
+        "unreal_csv_frames": 0
+      },
+      "result": {
+        "seed": 41,
+        "steps": 31372,
+        "simulated_seconds": 261.43333333333334,
+        "reason": "finished",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997028012892,
+                "valid": true
+              },
+              {
+                "seconds": 85.00002440810309,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 259.675,
+            "distance_metres": 17673.354040653445,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.57858353555243,
+                "valid": true
+              },
+              {
+                "seconds": 84.99997931867706,
+                "valid": true
+              },
+              {
+                "seconds": 86.32735636948146,
+                "valid": true
+              }
+            ],
+            "finished": true,
+            "failure": "",
+            "elapsed_seconds": 261.43333333333334,
+            "distance_metres": 17680.098063617945,
+            "contact_count": 0
+          }
+        ]
+      },
+      "passes": [],
+      "max_speed_kmh": [
+        308.79978170955883,
+        351.88340418198527
+      ],
+      "resources": {
+        "peak_python_resident_kib": 69464,
+        "wall_seconds_including_wait_and_pause": 13.703831024991814,
+        "simulation_compute_seconds": 13.255573431699304,
+        "compute_frame_ms": {
+          "count": 7843,
+          "p50": 1.1558230326045305,
+          "p99": 5.659002306056209,
+          "max": 8.8971879449673,
+          "over_50_ms": 0
+        }
+      },
+      "artifacts": {
+        "timings.csv": "03b54270bb6d9bad0550765f26f64a296d6d9c526bb3da6d18ed0da44e10c0b9",
+        "results.json": "949f580e59258354fec384549250d71745bd1743dd965c581b7d83dbde79b831",
+        "config.json": "bda53f9d0cdf21616c2d0d3843a349b661366f49aae24b7061ded022821c5a3c",
+        "proxy.csv": "e5d947f9dc20a10a202ad4df848d3d1bb7a150ecfbe792c26f012feb524ecd8b",
+        "AI.csv": "9ed40f249f7c6b357828e8d201cb9c07267996a436705a5a988e4def26276056",
+        "resources.json": "f54559ed9d86e97c04c3d39c7f9706472cccf405e778a42b61efac5472d6af9b"
+      }
+    }
+  ],
+  "solo_352": {
+    "config": {
+      "racers": [
+        {
+          "name": "AI",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "line": null,
+          "parameters": {
+            "line": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data/silverstone.ffline",
+            "trajectories": 50,
+            "initial_line": 0,
+            "decision_seconds": 0.1,
+            "horizon_seconds": 12.0,
+            "planning_step_seconds": 0.5,
+            "iterations": 16,
+            "budget_ms": 4.0,
+            "opponent_switch_rate": 0.15,
+            "exploration": 3.0,
+            "pass_reward": 2.0,
+            "loss_penalty": 0.75,
+            "collision_penalty": 500.0,
+            "switch_cost": 0.8,
+            "normal_speed_kmh": 352.0,
+            "boost_speed_kmh": 352.0,
+            "normal_speed_penalty_kmh": 0.0,
+            "boost_distance_m": 500.0,
+            "passing_prior": false,
+            "planning": true,
+            "side_clearance": true,
+            "synchronized": false
+          }
+        }
+      ],
+      "laps": 3,
+      "mode": "headless",
+      "seed": 7,
+      "seconds": 400.0,
+      "output": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Build/online-mcts/pace-study/solo-352",
+      "data": "/home/darksca/worktrees/CS238-Final-Project/feat/human-race-pace/Content/Data",
+      "collisions": "dnf",
+      "fail_on_invalid": true,
+      "opponent_range": 200.0,
+      "follow": null,
+      "telemetry": true,
+      "wait_for_human": false,
+      "live_pacing": "send",
+      "render_fps": 30,
+      "unreal_csv_frames": 0
+    },
+    "results": {
+      "seed": 7,
+      "steps": 29982,
+      "simulated_seconds": 249.85,
+      "reason": "finished",
+      "racers": [
+        {
+          "name": "AI",
+          "algorithm": "racing.algorithms.online_mcts:make_driver",
+          "laps": [
+            {
+              "seconds": 86.83133148565358,
+              "valid": true
+            },
+            {
+              "seconds": 81.50335826183468,
+              "valid": true
+            },
+            {
+              "seconds": 81.5141791685116,
+              "valid": true
+            }
+          ],
+          "finished": true,
+          "failure": "",
+          "elapsed_seconds": 249.85,
+          "distance_metres": 17673.091734462418,
+          "contact_count": 0
+        }
+      ]
+    },
+    "resources": {
+      "peak_python_resident_kib": 64492,
+      "wall_seconds_including_wait_and_pause": 6.448947677999968,
+      "simulated_seconds": 249.85,
+      "simulation_compute_seconds": 6.219982779381098,
+      "live_update_target_ms": 33.333333333333336,
+      "compute_frame_ms": {
+        "count": 7496,
+        "p50": 0.5058040260337293,
+        "p99": 3.317890567996074,
+        "max": 3.748502000235021,
+        "over_50_ms": 0
+      },
+      "phases": {
+        "observations_ms": {
+          "p50": 0.019463972421362996,
+          "p99": 0.02672497939784072,
+          "max": 0.13939602649770677,
+          "sum": 149.07322722137906
+        },
+        "controllers_ms": {
+          "p50": 0.2809120051097125,
+          "p99": 3.0764443991938606,
+          "max": 3.4641859820112586,
+          "sum": 4573.588259256212
+        },
+        "physics_ms": {
+          "p50": 0.1492170267738402,
+          "p99": 0.23549220175482322,
+          "max": 0.3213619929738343,
+          "sum": 1155.74156033108
+        },
+        "bookkeeping_ms": {
+          "p50": 0.026298948796465993,
+          "p99": 0.04611104028299439,
+          "max": 0.10656300582922995,
+          "sum": 203.7383240822237
+        },
+        "contacts_ms": {
+          "p50": 0.002916989615187049,
+          "p99": 0.005661167670041321,
+          "max": 0.0823299924377352,
+          "sum": 22.816984535893425
+        },
+        "compute_cpu_ms": {
+          "p50": 0.5000250000009032,
+          "p99": 3.3119066000005035,
+          "max": 3.741032999999838,
+          "sum": 6178.986645999994
+        },
+        "recording_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "recording_cpu_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "telemetry_ms": {
+          "p50": 0.011402997188270092,
+          "p99": 0.023008545977063446,
+          "max": 0.14511399785988033,
+          "sum": 90.23925787187181
+        },
+        "timing_write_previous_ms": {
+          "p50": 0.008451985195279121,
+          "p99": 0.03692637837957582,
+          "max": 0.11458600056357682,
+          "sum": 72.26132875075564
+        },
+        "packet_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "send_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "receive_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "decode_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "pace_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "deadline_lateness_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "send_interval_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "reply_interval_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        },
+        "gc_ms": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.3619980125222355,
+          "sum": 4.059415921801701
+        },
+        "gc_collections": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 1.0,
+          "sum": 15.0
+        },
+        "gc_generation_two": {
+          "p50": 0.0,
+          "p99": 0.0,
+          "max": 0.0,
+          "sum": 0.0
+        }
+      },
+      "live_pacing": "send",
+      "render_fps": 30
+    }
+  },
+  "planning_probes": [
+    {
+      "budget_ms": 4,
+      "passing_prior": false,
+      "comparison_samples": {
+        "0": 645,
+        "3": 355
+      },
+      "target_counts": {
+        "0": 717,
+        "33": 223,
+        "27": 60
+      },
+      "passes": [],
+      "stats": {
+        "decisions": 1000,
+        "iterations": 4854,
+        "switches": 2,
+        "boost_decisions": 1000,
+        "shield_seconds": 10.583333333333373,
+        "recovery_seconds": 6.683333333333455,
+        "maximum_seconds": 0.004397521,
+        "maximum_nodes": 14,
+        "maximum_depth": 8
+      },
+      "result": {
+        "seed": 42,
+        "steps": 12000,
+        "simulated_seconds": 100.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6681.895021320321,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.57970966156276,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6674.892883300781,
+            "contact_count": 0
+          }
+        ]
+      }
+    },
+    {
+      "budget_ms": 8,
+      "passing_prior": false,
+      "comparison_samples": {
+        "0": 660,
+        "3": 340
+      },
+      "target_counts": {
+        "0": 705,
+        "26": 189,
+        "27": 72,
+        "12": 34
+      },
+      "passes": [],
+      "stats": {
+        "decisions": 1000,
+        "iterations": 6081,
+        "switches": 3,
+        "boost_decisions": 1000,
+        "shield_seconds": 10.250000000000059,
+        "recovery_seconds": 6.358333333333439,
+        "maximum_seconds": 0.007893979,
+        "maximum_nodes": 17,
+        "maximum_depth": 11
+      },
+      "result": {
+        "seed": 42,
+        "steps": 12000,
+        "simulated_seconds": 100.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6681.895021320321,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.57970966156276,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6668.453552246094,
+            "contact_count": 0
+          }
+        ]
+      }
+    },
+    {
+      "budget_ms": 8,
+      "passing_prior": true,
+      "comparison_samples": {
+        "0": 652,
+        "3": 346,
+        "2": 2
+      },
+      "target_counts": {
+        "0": 713,
+        "26": 189,
+        "27": 64,
+        "12": 34
+      },
+      "passes": [],
+      "stats": {
+        "decisions": 1000,
+        "iterations": 6210,
+        "switches": 3,
+        "boost_decisions": 1000,
+        "shield_seconds": 10.250000000000059,
+        "recovery_seconds": 6.358333333333439,
+        "maximum_seconds": 0.00889186,
+        "maximum_nodes": 17,
+        "maximum_depth": 11
+      },
+      "result": {
+        "seed": 42,
+        "steps": 12000,
+        "simulated_seconds": 100.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6681.895021320321,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.57970966156276,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6668.453552246094,
+            "contact_count": 0
+          }
+        ]
+      }
+    },
+    {
+      "budget_ms": 0,
+      "passing_prior": true,
+      "comparison_samples": {
+        "0": 652,
+        "3": 348
+      },
+      "target_counts": {
+        "0": 713,
+        "26": 189,
+        "27": 64,
+        "12": 34
+      },
+      "passes": [],
+      "stats": {
+        "decisions": 1000,
+        "iterations": 6220,
+        "switches": 3,
+        "boost_decisions": 1000,
+        "shield_seconds": 10.250000000000059,
+        "recovery_seconds": 6.358333333333439,
+        "maximum_seconds": 0.005320968,
+        "maximum_nodes": 17,
+        "maximum_depth": 11
+      },
+      "result": {
+        "seed": 42,
+        "steps": 12000,
+        "simulated_seconds": 100.0,
+        "reason": "timeout",
+        "racers": [
+          {
+            "name": "proxy",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 89.67077539609419,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6681.895021320321,
+            "contact_count": 0
+          },
+          {
+            "name": "AI",
+            "algorithm": "racing.algorithms.online_mcts:make_driver",
+            "laps": [
+              {
+                "seconds": 88.57970966156276,
+                "valid": true
+              }
+            ],
+            "finished": false,
+            "failure": "timeout",
+            "elapsed_seconds": 100.0,
+            "distance_metres": 6668.453552246094,
+            "contact_count": 0
+          }
+        ]
+      }
+    }
+  ],
+  "resources": {
+    "peak_sampled_machine_bytes": 5857329152,
+    "additional_experiment_storage_bytes": 4702371840
+  },
+  "native_sha256": {
+    "libphysics.so": "d222e79effa2b3dfaddf0aa215b0dad0951cdbe53872ad39f7206695d492104e",
+    "libmcts.so": "8c081f37f326a96eb8af0d13c1ec82e8d68a92904d9a5290cedaa1d29cc1e3b0"
+  },
+  "validation": {
+    "command": "make python-check",
+    "mypy": "passed",
+    "ruff": "passed",
+    "pytest_passed": 117
+  }
+}

@@ -90,6 +90,9 @@ def check_storage() -> None:
     clearance_root = ROOT.parents[1] / "fix/side-by-side-clearance"
     if clearance_root.exists() and clearance_root != ROOT:
         paths.append(str(clearance_root))
+    pacing_root = ROOT.parents[1] / "perf/live-frame-pacing"
+    if pacing_root.exists() and pacing_root != ROOT:
+        paths.append(str(pacing_root))
     usage = subprocess.check_output(["du", "-s", "-B1", *paths], text=True)
     additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
     if additional >= 4_800_000_000:

@@ -269,13 +269,13 @@ Every staggered run matches the original native-state/action/line trace exactly 
 
 The human-race launcher starts one human car and one MCTS opponent, seven metres behind. Both cars wait for at least 10% human throttle before physics starts. Press P to pause and Esc to exit. Startup waiting and pauses are excluded from live update interval statistics. The AI uses a 4 ms soft search budget to leave time for presentation; complete search panels can exceed that deadline.
 
-The default AI target cap is 300 km/h in both speed modes, with no blanket corner-speed penalty. Solo calibration produced 86.20 s clean flying laps at 300 km/h, 84.00 s at 320 and 89.19 s at 280. First laps from a standing start are slower. Equal caps disable the pace advantage of the boost mode for this first human test.
+The default AI target cap is 352 km/h in both speed modes, with no blanket corner-speed penalty. Solo calibration produced 86.20 s clean flying laps at 300 km/h, 84.00 s at 320 and 89.19 s at 280. First laps from a standing start are slower. Equal caps keep the speed cap independent of boost eligibility.
 
 Run from the worktree with a compatible existing Unreal package at `Binaries/Package`:
 
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 bash tools/unreal.sh race \
-  .venv/bin/python -m racing.algorithms.online_mcts.human --cap-kmh 300
+  .venv/bin/python -m racing.algorithms.online_mcts.human
 ```
 
 Change `--cap-kmh` for another pace, `--budget-ms` for another soft planning budget, and `--laps` for stint length. Each invocation chooses a new output directory under `Build/online-mcts`. The packaged simulator and its assets are unchanged.
@@ -347,3 +347,19 @@ The repeat's compute p99/max was 9.71/12.14 ms per four physics steps. Controlle
 These short, single-seed proxy tests support the 30 FPS default. Another human drive is needed to assess steering feel. See the [live pacing report](http://darkmac:1516/cs238-live-pacing.html).
 
 `make python-check` passes mypy, Ruff and all 117 tests. Sampled machine memory peaked at 7.31 GB, and added experiment storage was 4.553 GB after validation. Both limits remain satisfied.
+
+## Faster human opponent
+
+The human-race launcher now defaults to a 352 km/h cap in both speed modes. A new solo run completed three valid laps without contact: 86.831 s from a standing start, then 81.503 and 81.514 s. The 4 ms soft planning budget and 30 FPS viewer settings are retained. Use `--cap-kmh 300` to reproduce the previous calibration, or `--cap-kmh 320` for an intermediate pace.
+
+The latest completed human race explains why 300 was insufficient. The human's valid flying lap was 85.135 s against the AI's 86.212 s. The human peaked at 352.22 km/h and the AI at 298.91. Both finished with no contacts. The human's first two laps were invalid. Viewer-reply interval p99 was 33.78 ms after the first ten simulated seconds.
+
+The cap change is a faster-opponent test, with no claim that it resolves passing. Matched three-lap races against an 85.00 s proxy produced no completed passes at any of 300, 320 or 352 km/h, across seeds 7, 19 and 41. The proxy starts seven metres ahead, follows line zero without planning and has a 310 km/h cap. A completed pass requires a change in race order with five metres of clearance. All 54 car-laps were valid, and every car finished without contact. At the higher caps the AI caught the proxy and lost its pace advantage in traffic.
+
+A separate 100-second diagnostic compared a 4 ms budget, an 8 ms budget, passing-candidate priority, and unlimited search with priority. None passed. At 4 ms, all 355 decisions with comparison samples completed three comparisons; 645 decisions performed none. Removing the deadline therefore did not remove the observed blockage in this diagnostic. The live budget remains 4 ms.
+
+The rollout model applies the ego speed settings and trajectory profiles to every car. Consequently, a slower opponent is predicted to regain the same target performance. Estimating opponent pace may improve forecasts, but these trials do not establish it as the cause of the passing failure. An adaptive ego pace target should also be used by both native rollouts and the executor. Changing only executed throttle would leave the planner forecasting a different car.
+
+[`human_pace_results.json`](human_pace_results.json) preserves the human observation, matched controls, solo calibration, budget diagnostics, configurations and artifact hashes. The proxy does not reproduce a human's straight/corner speed distribution or response to an attack. The next human drive should test the faster cap before adding adaptive pace control.
+
+`make python-check` passes mypy, Ruff and all 117 tests. Sampled machine memory during this study peaked at 5.86 GB, and additional experiment storage was 4.702 GB after validation. Simulator source, assets and native library hashes are unchanged.
