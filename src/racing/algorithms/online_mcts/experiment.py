@@ -93,6 +93,9 @@ def check_storage() -> None:
     pacing_root = ROOT.parents[1] / "perf/live-frame-pacing"
     if pacing_root.exists() and pacing_root != ROOT:
         paths.append(str(pacing_root))
+    human_root = ROOT.parents[1] / "feat/human-race-pace"
+    if human_root.exists() and human_root != ROOT:
+        paths.append(str(human_root))
     usage = subprocess.check_output(["du", "-s", "-B1", *paths], text=True)
     additional = sum(int(row.split()[0]) for row in usage.splitlines()) - 462266368
     if additional >= 4_800_000_000:

@@ -363,3 +363,29 @@ The rollout model applies the ego speed settings and trajectory profiles to ever
 [`human_pace_results.json`](human_pace_results.json) preserves the human observation, matched controls, solo calibration, budget diagnostics, configurations and artifact hashes. The proxy does not reproduce a human's straight/corner speed distribution or response to an attack. The next human drive should test the faster cap before adding adaptive pace control.
 
 `make python-check` passes mypy, Ruff and all 117 tests. Sampled machine memory during this study peaked at 5.86 GB, and additional experiment storage was 4.702 GB after validation. Simulator source, assets and native library hashes are unchanged.
+
+
+## Human-race following diagnosis
+
+The subsequent 352 km/h human drive still behaved as a following controller. The human completed 92.691, 85.870 and 89.593 second laps, all invalid. The AI completed three valid laps in 91.511, 85.869 and 87.242 seconds. Both finished without contact. The user reports yielding near the end. The median recorded gap between 10 and 240 seconds was 34.97 m, including repeated 20–30 m plateaus and larger excursions.
+
+A native-physics replay of the recorded human motion reproduced the AI finish at 266.258 seconds versus the actual 266.158 seconds. The AI observes opponent positions; recorded heading and elevation are used for contact validation. Human poses are interpolated from 30 Hz snapshots. Counterfactual human motion is fixed and cannot respond to the AI, so this is a diagnostic rather than interactive validation.
+
+| Variant | First AI pass, s | Seconds within 20 m before 240 s | Outcome |
+| --- | ---: | ---: | --- |
+| Original control | 256.73 | 19.07 | Three clean laps |
+| 0.1 s reaction allowance | 261.23 | 43.57 | Three clean laps |
+| Online scalar opponent pace | 256.38 | 15.50 | Three clean laps |
+| 256 iterations, 16 ms budget, 12 s horizon | 257.44 | 19.93 | Three clean laps |
+| Fixed optimal line without MCTS | 257.38 | 30.80 | Three clean laps |
+| Commit to the passing corridor | None | 18.33 | Two laps at recording end |
+
+None established a pass before the final section where the user yielded. The smaller reaction allowance gets the AI closer, but did not improve overtaking. Separate tests of shorter horizons, overtake rewards of 20 and 100, alternative shield forecasts, scalar and track-local opponent pace, persistent sampled intent and three straight-biased trajectory replacements also failed to resolve this recording. One pace/persistence combination went off track; an inconsistent merge-veto prototype was also rejected. All negative and failed cases remain available.
+
+The original bank has at least one 2.9 m passing corridor over 100 m at 49.3% of track stations, over 200 m at 34.9%, over 400 m at 18.2% and over 600 m at 8.2%. This geometry coverage does not establish dynamically feasible passes. Three additional straight-biased lines validated at 82.13, 83.10 and 84.92 seconds, but did not extend corridor coverage or solve the replay.
+
+No race-policy change was accepted from this study. A target-performance fraction could slow the AI after it leads; the chasing default already requests full available pace. The next structural experiment should express a complete passing manoeuvre with a lateral path, speed schedule and merge, and check its transitions against native physics. The current line bank can remain a reference set. These trials do not isolate one sufficient fix.
+
+[`following_results.json`](following_results.json) preserves the actual race, replay outcomes, synthetic controls, artifact hashes, method and limitations. The [full following study](http://darkmac:1516/cs238-human-following.html) also includes the replay script. Experimental native patches and binaries remain under `Build/online-mcts`; production native hashes and simulator assets are unchanged.
+
+`make python-check` passes mypy, Ruff and all 117 tests. Sampled machine memory peaked at 5.56 GB, and added experiment storage after clearing generated CI caches was 4.707 GB. Both resource limits remain satisfied.
