@@ -9,7 +9,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from threading import Event, Thread
-from typing import TextIO
+from typing import Literal, TextIO
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -29,6 +29,7 @@ class HumanOptions(BaseModel):
     budget_ms: float = Field(default=4, ge=0, le=20)
     laps: int = Field(default=3, ge=1, le=10)
     seed: int = Field(default=7, ge=0, le=4294967279)
+    position: Literal[1, 2] = 1
     output: Path
 
 
@@ -38,15 +39,14 @@ def chasing_config(options: HumanOptions) -> RaceConfig:
         boost_speed_kmh=options.cap_kmh,
         budget_ms=options.budget_ms,
     )
+    human = DriverConfig(name="human", algorithm="human")
+    ai = DriverConfig(
+        name="AI",
+        algorithm="racing.algorithms.online_mcts:make_driver",
+        parameters=planner.model_dump(mode="json"),
+    )
     return RaceConfig(
-        racers=(
-            DriverConfig(name="human", algorithm="human"),
-            DriverConfig(
-                name="AI",
-                algorithm="racing.algorithms.online_mcts:make_driver",
-                parameters=planner.model_dump(mode="json"),
-            ),
-        ),
+        racers=(human, ai) if options.position == 1 else (ai, human),
         mode="live",
         follow="human",
         wait_for_human=True,
@@ -62,14 +62,16 @@ def chasing_config(options: HumanOptions) -> RaceConfig:
 class ChasingEnvironment(RaceEnvironment):
     def reset(self) -> dict[str, Observation]:
         super().reset()
-        human, ai = self.racers
-        human.state = human.simulator.reset(0.01)
-        assert isinstance(ai.driver, MCTSDriver)
-        ai.state = ai.simulator.reset(-6.99, ai.driver.bank.lane(0, -6.99))
+        first, second = self.racers
+        self.human, self.ai = (first, second) if first.algorithm == "human" else (second, first)
+        ai_station = 0.01 if first is self.ai else -6.99
+        driver = self.ai.driver
+        assert isinstance(driver, MCTSDriver)
+        self.ai.state = self.ai.simulator.reset(ai_station, driver.bank.lane(0, ai_station))
         return self.observations()
 
     def step(self, actions: dict[str, Action] | None = None) -> dict[str, Observation]:
-        human, ai = self.racers
+        human, ai = self.human, self.ai
         if actions is None or human.name not in actions or ai.finished or ai.failure:
             return super().step(actions)
         driver = ai.driver
@@ -113,6 +115,7 @@ def guard_storage(stopped: Event) -> None:
 
 
 def run_recorded(config: RaceConfig) -> RaceResult:
+    focus = next(index for index, racer in enumerate(config.racers) if racer.algorithm == "human")
     with ExitStack() as captures:
         diagnostics: TextIO | None = None
         states: gzip.GzipFile | None = None
@@ -149,7 +152,7 @@ def run_recorded(config: RaceConfig) -> RaceResult:
                     ]
                 )
             assert states is not None
-            states.write(encode_frame(environment, 0))
+            states.write(encode_frame(environment, focus))
             writer = csv.writer(diagnostics)
             for racer in environment.racers:
                 statuses[racer.name] = racer.failure, racer.finished
@@ -184,6 +187,8 @@ def run_recorded(config: RaceConfig) -> RaceResult:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--position", type=int, choices=(1, 2), default=1,
+                        help="Your starting position on the grid (default: 1)")
     parser.add_argument("--cap-kmh", type=float, default=352)
     parser.add_argument("--budget-ms", type=float, default=4)
     parser.add_argument("--laps", type=int, default=3)
@@ -195,7 +200,8 @@ def main() -> None:
         check_storage()
     except (ValidationError, ValueError, RuntimeError) as error:
         parser.error(str(error))
-    print("AI starts 7 m behind. Press throttle to start, P to pause, or Esc to exit.", flush=True)
+    grid_message = "You start 7 m ahead." if options.position == 1 else "You start 7 m behind."
+    print(f"{grid_message} Press throttle to start, P to pause, or Esc to exit.", flush=True)
     print(f"Results: {config.output}", flush=True)
     stopped = Event()
     monitor = Thread(target=guard_storage, args=(stopped,), daemon=True)

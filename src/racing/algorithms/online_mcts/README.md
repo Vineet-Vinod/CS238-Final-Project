@@ -1,7 +1,8 @@
 # Race the MCTS driver at Silverstone
 
 Run `make mcts-race` from the repository root with the packaged simulator in
-`Binaries/Package`. The AI starts 7 m behind you. Press throttle to start,
+`Binaries/Package`. Use `make mcts-race POS=1` to start 7 m ahead (the default)
+or `make mcts-race POS=2` to start 7 m behind. Press throttle to start,
 P to pause, or Esc to exit. The default race is three laps. Use
 `make mcts-race ARGS="--laps 1 --seed 7"` for a shorter race.
 
