@@ -2,6 +2,7 @@ import argparse
 import csv
 import resource
 import signal
+from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
@@ -27,7 +28,12 @@ class Arguments(argparse.Namespace):
     seed: int | None
 
 
-def run_session(config: RaceConfig) -> RaceResult:
+def run_session(
+    config: RaceConfig,
+    *,
+    environment_type: type[RaceEnvironment] = RaceEnvironment,
+    on_step: Callable[[RaceEnvironment], None] | None = None,
+) -> RaceResult:
     output = config.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
@@ -43,7 +49,7 @@ def run_session(config: RaceConfig) -> RaceResult:
     old_term = signal.signal(signal.SIGTERM, stop)
     try:
         with ExitStack() as stack:
-            environment = stack.enter_context(RaceEnvironment(config))
+            environment = stack.enter_context(environment_type(config))
             writers = []
             if config.telemetry:
                 for racer in environment.racers:
@@ -54,6 +60,7 @@ def run_session(config: RaceConfig) -> RaceResult:
             live = stack.enter_context(LiveSession(config)) if config.mode == "live" else None
             human = next((racer.name for racer in config.racers if racer.algorithm == "human"), None)
             actions: dict[str, Action] = {}
+            waiting = config.wait_for_human
             while not environment.done and not stopped:
                 if live and environment.steps % 4 == 0:
                     try:
@@ -61,12 +68,15 @@ def run_session(config: RaceConfig) -> RaceResult:
                     except (ConnectionError, OSError):
                         environment.reason = "viewer_closed"
                         break
-                    if controls.paused:
+                    if controls.paused or (waiting and controls.throttle < 0.1):
                         continue
+                    waiting = False
                     if human:
                         actions = {human: Action(controls.steer, controls.throttle, controls.brake,
                                                  controls.automatic, controls.shift_up, controls.shift_down)}
                 environment.step(actions)
+                if on_step is not None:
+                    on_step(environment)
                 if writers and (environment.steps - 1) % 4 == 0:
                     for index, writer in enumerate(writers):
                         writer.writerow(telemetry_row(environment, index))

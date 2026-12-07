@@ -3,7 +3,7 @@ name = "cs238-racing"
 version = "0.1.0"
 description = "Python policies, race sessions and hill climbing for Silverstone"
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2.12,<3"]
+dependencies = ["numpy>=2,<3", "pydantic>=2.12,<3"]
 
 [dependency-groups]
 dev = ["mypy>=1.18,<3", "ruff>=0.14,<1", "taskipy>=1.14,<2", "pytest>=8,<10", "hypothesis>=6,<7"]
