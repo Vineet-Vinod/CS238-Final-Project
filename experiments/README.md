@@ -10,3 +10,4 @@ artifacts live under `Build/racing/`.
 | [002-defender-pattern-2k](002-defender-pattern-2k/README.md) | [001-defender-pattern-pilot](001-defender-pattern-pilot/README.md) | Does extending the same training runs to 2,000 encounters improve reward and cue recognition? |
 | [003-defender-decision-weight](003-defender-decision-weight/README.md) | [002-defender-pattern-2k](002-defender-pattern-2k/README.md) | Where does cue information fade, and does emphasizing the pass-or-wait decision improve paired accuracy? |
 | [004-five-drqn-race](004-five-drqn-race/README.md) | [003-defender-decision-weight](003-defender-decision-weight/README.md) | Does LSTM memory change passing decisions and race positions over three laps against four other DRQNs? |
+| [005-opponent-pace](005-opponent-pace/README.md) | [004-five-drqn-race](004-five-drqn-race/README.md) | Can a frozen DRQN overtake a slower rival and keep a three-lap race within five seconds? |
