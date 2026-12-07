@@ -46,3 +46,9 @@ race: ai-build
 	bash tools/unreal.sh native uv run --no-sync task race $(ARGS)
 race-live: ai-build
 	bash tools/unreal.sh race uv run --no-sync task race --mode live $(ARGS)
+
+.PHONY: mcts-build
+mcts-build: Binaries/libmcts.so
+Binaries/libmcts.so: src/racing/algorithms/online_mcts/planner.cpp src/racing/algorithms/online_mcts/planner.hpp
+	mkdir -p Binaries
+	$(CXX) $(CXXFLAGS) -O3 -Werror -shared $< -o $@
