@@ -157,8 +157,8 @@ run_guarded() {
     while kill -0 "$child_pid" 2>/dev/null; do
         machine_bytes="$(machine_used_bytes)"
         printf '%s,%s,%s\n' "$((SECONDS - started))" "$machine_bytes" "$job_limit" >> "$memory_log"
-        if ((machine_bytes >= 10000000000)); then
-            echo "Unreal operation stopped before exceeding the 10.5 GB laptop memory limit." >&2
+        if ((machine_bytes >= 9800000000)); then
+            echo "Unreal operation stopped before the laptop reached 10 GB memory usage." >&2
             stop_job "$unit" "$child_pid"
             wait "$child_pid" || true
             trap - INT TERM EXIT

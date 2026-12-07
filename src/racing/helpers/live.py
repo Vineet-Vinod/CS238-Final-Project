@@ -58,6 +58,7 @@ class LiveSession(AbstractContextManager["LiveSession"]):
         self._log = (config.output / "unreal-launch.log").open("wb")
         self._started = time.monotonic()
         self._frames = 0
+        self._deadline: float | None = None
         names = [racer.name for racer in config.racers]
         humans = [racer.name for racer in config.racers if racer.algorithm == "human"]
         self.focus = names.index(config.follow or (humans[0] if humans else names[0]))
@@ -94,7 +95,7 @@ class LiveSession(AbstractContextManager["LiveSession"]):
                    "-DDC=InstalledNoZenLocalFallback", "-NoSharedDDC", f"-LocalDataCachePath={ROOT / 'Build/DerivedDataCache'}",
                    "-SCCProvider=None", "-NoSplash", "-NoSound", "-NoCrashDialog", "-NoAnalytics",
                    "-notraceserver", "-unattended", f"-abslog={self.config.output.resolve() / 'unreal.log'}",
-                   "-ExecCmds=t.MaxFPS 60"]
+                   f"-ExecCmds=t.MaxFPS {30 if self.config.pace_live_frames else 60}"]
         self.process = subprocess.Popen(command, cwd=ROOT, stdout=self._log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 180
         while time.monotonic() < deadline:
@@ -112,8 +113,18 @@ class LiveSession(AbstractContextManager["LiveSession"]):
     def exchange(self, environment: RaceEnvironment) -> HumanInput:
         if self.connection is None:
             raise RuntimeError("Live session is not connected")
-        self.connection.sendall(encode_frame(environment, self.focus))
+        packet = encode_frame(environment, self.focus)
+        if self.config.pace_live_frames:
+            began = time.monotonic()
+            deadline = began if self._deadline is None else self._deadline
+            if began < deadline:
+                time.sleep(deadline - began)
+            now = time.monotonic()
+            self._deadline = now + 1 / 30 if now - deadline >= 1 / 30 else deadline + 1 / 30
+        self.connection.sendall(packet)
         controls = decode_input(receive_exact(self.connection, INPUT.size))
+        if self.config.pace_live_frames:
+            return controls
         if self._frames == 0:
             self._started = time.monotonic()
         self._frames += 1
