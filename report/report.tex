@@ -1,0 +1,266 @@
+\documentclass{article}
+\usepackage[preprint]{neurips_2026}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{placeins}
+\usepackage{amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\title{Adaptive AI Racer}
+
+\author{
+  Vineet Vinod \\
+  Stanford University \\
+  \texttt{vvineet@stanford.edu} \\
+  \And
+  Arjun Gupte \\
+  Stanford University \\
+  \texttt{arjgupte@stanford.edu} \\
+  \And
+  Joseph Tennyson \\
+  Stanford University \\
+  \texttt{jtenny@stanford.edu} \\
+}
+
+\begin{document}
+\raggedbottom
+\maketitle
+
+\begin{abstract}
+AI in racing games is set to a fixed difficulty and does not adapt to a player's abilities. These AI opponents can pull away from a novice or offer too little to challenge advanced players, causing a subpar playing experience. We build an adaptive AI racer that eases off when it pulls away and plans safe overtakes when chasing. It uses Monte Carlo tree search to decide when to follow or pass under uncertainty about the human’s intended racing line. We evaluated the policy in six three-lap races at Silverstone, spanning three human driving levels and both starting positions (ahead/behind AI). The cars completed 32 overtakes (16 human and 16 AI) with no collisions. The absolute finish-time gap was below 1.7 seconds in every race indicating close racing. Relative to its solo reference, the AI gave up 32–33 seconds in the novice races and about 18 seconds in the advanced races, consistent with adapting to a slower opponent.
+\end{abstract}
+
+\section{Introduction}
+
+Modern racing games handle AI strength very differently from each other. For example, the tournament rules in \emph{Beach Buggy Racing 2} set AI strength [13]. Codemasters' \emph{F1 25} lets players set AI difficulty before a race [1]. \emph{Mario Kart 8 Deluxe} offers Grand Prix speed classes [3]. At a fixed difficulty, a novice driver can lose time to the AI every lap while an experienced player can take the lead and drive away. Both situations make for dull gameplay since there is no racing. A difficulty slider lets players correct the mismatch, but finding the right setting takes time and requires retuning as the player improves.
+
+We propose AI racers that dynamically adjust during the race to solve this problem. When the human pulls away, the AI should catch up and look to pass. When the AI leads, it should give the human a chance to close the gap. The goal is to keep both drivers in contention and give each of them chances to overtake.
+
+We built a three-dimensional simulator of the Silverstone Formula-1 circuit in Unreal Engine [2] to develop and test our own racing algorithms. The simulator exposes car observations and accepts driving commands through an interface. The abstraction lets us develop and test AI policies independently while keeping the same vehicle physics for all cars. We tried tabular Q-learning [17], a deep recurrent Q-network (DRQN) [4], and several planners before settling on a planner that uses Monte Carlo tree search (MCTS) in a partially observable Markov decision process (POMDP), paired with a controller that executes moves and responds to likely contact. This combination produced overtakes between both human and AI racers in the live races.
+
+In the rest of the paper, Section~\ref{sec:related} reviews related work and the approaches we tried. Section~\ref{sec:method} describes how we arrived at the final policy and how we evaluated it. Section~\ref{sec:results} presents the race results. Section~\ref{sec:conclusion} discusses the limits of the evaluation and possible extensions.
+
+\section{Related Works and Initial Approaches}
+\label{sec:related}
+\subsection{Tabular Q Learning}
+
+Past work has used variants of Tabular Q Learning to train cars to race. Loiacono et al. [9] used this method to learn two overtaking behaviors: trajectory selection on straight sections and delayed braking when approaching corners. They used discretized observations such as relative vehicle position and speed differences. Their trained agent then selected high-level actions while an existing controller handled low-level vehicle controls. This approach outperformed a hand-coded overtaking policy. Huang and Wang [5] extended this direction using Q-learning to model both offensive and defensive behaviors, across various opponents and track characteristics. 
+
+Following these approaches, we developed separate tabular Q-learning policies for attacking and defending. The policies selected tactical actions such as following, holding back, passing, and blocking, and the controller executed hard-coded steering and braking commands for each action. Against a passive opponent, the learned attacker achieved 9 clean passes in 16 trials, compared with none for the baseline. Against the trained defender, it achieved no clean passes while driving off the track in 2 of the 16 trials. 
+
+We then tried jointly training the attacker and defender, by training them against earlier saved versions of their opponent, and iterating several times. Ultimately, the attacker still achieved no clean passes and instead collided 4 times in 16 trials. 
+
+To extend our approach, we explored two methods of learning steering to provide the attacker more flexibility to pass the defender. The first approach was motivated by Trumpp et al. [16], who used residual reinforcement learning to improve racing performance by making steering and velocity corrections to an existing controller. Similarly, we retained our original steering controller and trained a model to output small corrections to its commands, rewarding racing progress and successful passing or defending, while penalizing crashes and leaving the track. Using this approach, we observed 3 passes out of 16 trials for the attacker. 
+
+For the second approach, we explored directly optimizing a learned steering controller using racing rewards. To initialize the controller, we followed Sun et al. [15], who explored imitation learning for autonomous racing, and trained a steering model through behavior cloning (BC) followed by DAgger [11]. We then optimized this model using racing rewards, similar to Song et al. [14], who used deep reinforcement learning to learn steering and acceleration/braking commands in Gran Turismo Sport. Unlike their approach, both our residual and direct steering approaches used parameter search to optimize model weights while keeping the tactical policies and throttle/brake controller fixed. With this optimization, we observed clean passes in 2 out of 16 trials. 
+
+Ultimately, while we achieved clean passes using tabular Q-learning and learned steering policies, the results were inconsistent and the method was not scalable.
+
+\subsection{Deep Recurrent Q Networks}
+
+Another racing strategy we explored was whether remembering opponents’ recent moves could provide useful information about passing and creating a more competitive race. For example, a defender’s previous move toward a passing lane could help an attacker anticipate whether the line will close later, even if it appears open when the attacker decides. We implemented this strategy using a Deep Recurrent Q Network (DRQN) [4]. A DRQN enhances the traditional Deep Q Network (DQN) [10] approach commonly used in Deep Q Learning by introducing memory. While a DQN can be trained to output Q-values based on the current observation in a POMDP, a DRQN uses an LSTM as the final hidden layer to output Q-values that depend on both prior and current observations.
+
+To test the usefulness of memory, we designed paired encounters on two sections of the Silverstone track. At the start of each encounter, a hard-coded defender moved toward or away from the intended passing lane, and the attacker would choose to wait or pass. In one encounter, the defender left the lane open, while in the other, it closed it. We compared a DQN and a DRQN in this setting using the same 22-dimensional observation vector, driving controller, and four tactical actions (follow, prepare to pass, pass on the left, and pass on the right). The attacker was rewarded for passing in the open case and waiting in the closing case.
+
+We first trained the DQN and DRQN for 200 encounters per model with two seeds and then tested whether increasing to 2,000 encounters on the same 52 training samples improved recognition of the opponent’s tendencies. In both cases, neither DRQN seed correctly handled any of the 26 training pairs. This was likely due to our training loss design. In each encounter, the attacker was required to follow for 16-18 decisions before it could choose whether to pass. Because we weighted every decision equally, the pass-or-wait choice accounted for only 5-6\% of the loss implying a low training signal.
+
+We rewighted the loss function and assigned half of each encounter’s loss to the passing decision and averaged the other half over the preceding steps. On 23 new pairs, both DRQN seeds correctly handled all 23 pairs by passing in the open case and waiting in the closed case, while both DQN seeds failed on all 23 pairs. Clearing the DRQN’s hidden and cell states before each decision also reduced its score from 23/23 to 0/23, highlighting the benefit of memory. Additionally, for a given encounter, when we swapped in the memory from the opposite encounter, all 46 passing choices for each seed were reversed. This showed that the earlier defender movement did influence the decision.
+
+Finally, we wanted to see whether the DRQN’s success in the paired encounters translated into successful overtaking during a full race. We ran a three-lap race with five cars. Each car used the same trained DRQN and had its own LSTM state. 33 passes were triggered, but all of them were canceled because they violated the controller’s passing conditions. We then repeated the race with the LSTM memory reset before each decision. This reduced the number of passing attempts to seven, and all five cars finished in their original starting order. Therefore, memory influenced how often the cars attempted a pass, but none of them completed a successful overtake.
+
+We then launched 12 three-lap races against a hard-coded opponent and changed whether the car equipped with the DRQN policy started ahead or behind. Both cars finished without crashing in any race. When the opponent maintained the same target pace as the DRQN, all four races ended within our five-second target gap. However, when the opponent slowed down during the race, the DRQN overtook it in all four races where it started behind and grew the lead to 34--59 seconds. This leaves adapting to a trailing opponent’s pace unsolved.
+
+
+\subsection{Game-Theoretic Model Predictive Control}
+
+Jung et al. [6] used a Stackelberg game to predict how nearby autonomous cars would respond to traffic ahead. Their planner uses these predictions to choose between following and overtaking, and a model predictive controller computes the driving inputs. In our partial reproduction of their follow-or-pass rule, a one-second lookahead produced no passes. A longer lookahead had clean passes against a slow, fixed-line opponent, while races at closer pace ended in contact.
+
+We however kept their idea of separating tactical planning from driving control. To race a human whose intended line is hidden, we formulated the tactical problem as a partially observable Markov decision process (POMDP). This let us use Monte Carlo tree search (MCTS) to compare following, passing, and adjusting pace across several plausible human trajectories while leaving steering and braking to the low-level driver.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Planning over racing lines}
+
+As detailed in the previous section, our Q-learning and DRQN experiments did not produce consistently close racing, so we switched to modeling the tactical problem as a POMDP [7]. The planner can observe the two cars' motion while the line the human intends to drive is hidden. A belief over candidate lines gives the planner several plausible trajectories to consider when it chooses a move.
+
+Our first MCTS version to solve the POMDP used a bank of 50 lap trajectories. We generated these trajectories by starting at the track centerline and perturbing the waypoints and target speeds to find faster trajectories under the simulator's physics and track limits. The planner's state included the current trajectory, progress along the track, and a ceiling on the AI's pace. Every 0.1 seconds, the planner selected a trajectory to switch to. We rewarded an overtake once the new leader pulled 25 metres clear, and penalized contact.
+
+With a strong collision penalty, the AI often sat behind the human even when there was room to pass. Removing that penalty led to more contact and few clean passes. The contact was caused by small differences in predicted reward which made the AI switch between nearby trajectories, colliding with the nearby human. We observed the AI's belief about the human trajectory being extremely wrong at times too, since it assumed the human drove one of the trajectories in its bank, again leading to contact. We tried different reward weights and found that the planner kept alternating between these behaviors.
+
+We then reduced the bank to 13 trajectories, including the fastest solo line and alternatives that leave sufficient space for two cars to drive side-by-side through corners and straights. This gave the AI usable options on either side of the human. Contact still occurred when the belief assigned too much weight to a line the human was not following. MCTS evaluated moves under that belief, so searching more of the same tree left the prediction error in place.
+
+\subsection{Tactical planner and driving controller}
+
+We split the policy into a planner that chooses whether to follow or pass and a controller that drives the car (Figure~\ref{fig:control-loop}). A pass can use either side when there is a feasible line. The planner uses the current state and belief, which include the cars' progress and motion, the AI's current and target lines, and its pace ceiling. Motion progress captures the momentum that matters for the next move. Each decision starts a fresh tree from this information with no memory, making the planning model Markovian at this level.
+
+\begin{figure}[htbp]
+  \centering
+  \small
+  \fbox{\strut Car poses} \(\longrightarrow\)
+  \fbox{\strut Line belief} \(\longrightarrow\)
+  \fbox{\strut Planner (MCTS)} \(\longrightarrow\)
+  \fbox{\strut Controller} \(\longrightarrow\)
+  \fbox{\strut Simulator}
+  \caption{The planner uses the current race state and its belief about the human's line. The controller executes the move while avoiding collisions and the simulator returns the next observations.}
+  \label{fig:control-loop}
+\end{figure}
+
+Every 0.1 seconds the planner can reconsider its tactic. MCTS uses upper confidence bounds to select branches during search [8]. Each simulation begins by sampling a human line from the current belief, following the idea of sampling hidden states at the root of the search tree [12]. The MCTS rollouts extend up to 3.2 seconds and the reward comes when either car takes the lead and pulls 25 metres clear (encourages overtakes from AI and human). The planner also rewards closing on the human and penalizes falling far behind or building a large lead. When chasing, the AI can use its full pace and when leading, the planner can lower the pace ceiling to let the human catch up.
+
+The controller translates the selected tactic into steering, throttle, and braking within the available grip, leaves space when the cars are alongside, and brakes if it predicts contact. From the planner's point of view, the controller is part of the environment's transition. How far a pass gets, or whether the controller has to slow down, depends on how the two cars move during execution. The rollout approximates the execution and the next decision uses the resulting observations.
+
+We also give the trailing car a straight-line speed advantage. The leader's top speed ramps down to 319 km/h over three seconds after taking the lead, while the car behind can reach 352 km/h. With equal top speeds, we saw the trailing car stay in range without gaining enough on the straight to draw alongside for a move. The speed difference gives either driver a chance to pass on the straight or under braking at the end of it.
+
+\subsection{Evaluation}
+
+We ran six three-lap races at Silverstone, each with one human and one AI. We had humans driving at novice, intermediate, or advanced pace, starting once in front and once behind for each pace level. The cars started 7 metres apart. The planner used seed 7 and a nominal search budget of 4 ms per call. The live simulator targeted 30 frames per second.
+
+We measured the signed distance between the cars along the track at matched race times. The size of that gap shows how close they stayed, and its sign identifies the leader. We also measured time lost by the AI against its solo reference. This shows where the AI gave up pace during racing. Finally, we counted overtakes when the new leader was 4 metres ahead, and recorded finish gaps and contacts. The planner's reward uses a 25-metre clearance to encourage the AI to complete the pass and pull a small gap.
+
+\section{Results}
+\label{sec:results}
+
+Both cars finished all six races. Finish gaps ranged from 0.33 to 1.67 seconds, and the simulator recorded zero contacts. There were 32 overtakes, 16 by each driver (Table~\ref{tab:racing-results}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+    Human pace & Start & AI lap (s) & Human lap (s) & Finish gap (s) & Passes (AI / human) \\
+    \midrule
+    Novice       & P2 & 94.31 & 94.68 & 1.11 & 2 (1 / 1) \\
+    Novice       & P1 & 94.08 & 94.63 & 1.65 & 5 (3 / 2) \\
+    Intermediate & P2 & 89.15 & 89.26 & 0.33 & 10 (5 / 5) \\
+    Intermediate & P1 & 89.71 & 89.45 & 0.78 & 4 (2 / 2) \\
+    Advanced     & P2 & 89.21 & 88.73 & 1.44 & 7 (3 / 4) \\
+    Advanced     & P1 & 89.11 & 88.98 & 0.39 & 4 (2 / 2) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Start is the human's grid position. Average lap time is race time divided by three.}
+  \label{tab:racing-results}
+\end{table}
+
+
+\paragraph{Race gap.}
+The absolute gap mostly stayed within 150 metres (Figure~\ref{fig:race-gap}). The gap generally narrowed when the AI chased, and its lower pace ceiling and speed cap helped the human stay within reach when the AI led. In the novice race starting in P2, there were only 2 overtakes since the driver was getting poor exits onto the straights and wasn't close enough to attempt too many moves.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{race-gap.png}
+  \caption{Signed gap at matched race times, plotted against the human's progress. Positive values indicate an AI lead. Solid lines indicate the human started in P1, and dashed lines indicate P2.}
+  \label{fig:race-gap}
+\end{figure}
+
+\paragraph{AI pace.}
+Relative to the solo reference, the AI gave up 32--33 seconds over each novice race, roughly 17--19 seconds in the intermediate races, and about 18 seconds in the advanced races (Figure~\ref{fig:ai-time-loss}). While leading by at least 12 metres, the mean AI pace setting was about 90\% in the novice runs and 96--99\% in the intermediate and advanced runs. This is consistent with the AI easing off more when racing a slower human.
+
+We expected a faster human to require the AI to give up less time. The advanced runs lost slightly less time overall than the intermediate runs, but the difference was small. The advanced driver defended through corners to slow the AI at the exit and limit its run on the next straight. The time lost while following through those corners explains why the losses ended so close together.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{ai-time-loss.png}
+  \caption{Cumulative time the AI lost relative to its solo reference at matched track progress. Line styles denote human starting position as in Figure~\ref{fig:race-gap}.}
+  \label{fig:ai-time-loss}
+\end{figure}
+
+\paragraph{Overtaking and driver feedback.}
+The intermediate races had 14 passes, with both drivers repeatedly retaking the lead. The advanced races had 11. The advanced driver could defend at speed on the straights and gave the AI fewer chances. The human drivers also reported that they could rarely pull away and that having to defend made the racing exciting. The advanced driver highlighted their pass at the last corner of the final lap, shown from about \href{https://youtu.be/Gt3Xn_40_m4?t=1620}{27:00 in the race video}, as extremely satisfying.
+
+\FloatBarrier
+\section{Conclusion}
+\label{sec:conclusion}
+
+We built and tested an adaptive AI racer that uses a POMDP and online MCTS to pick tactics, with a controller that executes them in the simulator. Across six live races, we saw 32 collision free overtakes and the AI finished within 1.7 seconds of the human. However, implementing stock MCTS and reward tuning was insufficient to solve the problem. Early versions reward hacked and found small gains by switching lines and colliding, and a large contact penalty discouraged the AI from passing. Giving a separate controller responsibility for executing the move and avoiding collisions let the planner focus on when to follow, pass, or change pace, resulting in better racing.
+
+Future extensions of the project include more cars in the race. This brings algorithmic challenges where each planner needs to account for both the human driver and other AIs, and engineering challenges to run the search for all AIs fast enough to maintain at least 30fps frame rate for smooth gameplay. Repeating the evaluation with more players and circuits is another goal to show the algorithm's reliability.
+
+\section*{Project materials}
+
+GitHub: \url{https://github.com/Vineet-Vinod/CS238-Final-Project}
+
+YouTube video of races: \url{https://youtu.be/Gt3Xn_40_m4}
+
+\clearpage
+\section*{References}
+{\small
+
+[1] Electronic Arts.
+\href{https://www.ea.com/games/f1/f1-25/news/f1-25-tips-and-tricks}{F1 25 tips and tricks}.
+
+[2] Epic Games. \href{https://dev.epicgames.com/documentation/en-us/unreal-engine}{Unreal Engine documentation}.
+
+[3] GameWith. \href{https://www.nintendo.com/jp/ichikara/aabpa/index_en.html}{Beginner basics for Mario Kart 8 Deluxe}. Nintendo.
+
+[4] Hausknecht, M.\ \& Stone, P.\ (2015)
+\href{https://arxiv.org/abs/1507.06527}{Deep recurrent Q-learning for partially observable MDPs}.
+In \emph{AAAI Fall Symposium on Sequential Decision Making for Intelligent Agents}.
+
+[5] Huang, H.H.\ \& Wang, T.\ (2015)
+Learning overtaking and blocking skills in simulated car racing.
+In \emph{Proceedings of the 2015 IEEE Conference on Computational
+Intelligence and Games}, pp.\ 439--445. \href{https://doi.org/10.1109/CIG.2015.7317916}{IEEE}.
+
+[6] Jung, C., Lee, S., Seong, H., Finazzi, A.\ \& Shim, D.H.\ (2021)
+Game-theoretic model predictive control with data-driven identification of
+vehicle model for head-to-head autonomous racing.
+\href{https://arxiv.org/abs/2106.04094}{arXiv:2106.04094}.
+
+[7] Kochenderfer, M.J., Wheeler, T.A.\ \& Wray, K.H.\ (2022)
+\emph{\href{https://mitpress.mit.edu/9780262047012/algorithms-for-decision-making/}{Algorithms for Decision Making}}. MIT Press.
+
+[8] Kocsis, L.\ \& Szepesv\'ari, C.\ (2006)
+\href{https://doi.org/10.1007/11871842_29}{Bandit based Monte-Carlo planning}.
+In \emph{Machine Learning: ECML 2006}, pp.\ 282--293. Springer.
+
+[9] Loiacono, D., Prete, A., Lanzi, P.L.\ \& Cardamone, L.\ (2010)
+Learning to overtake in TORCS using simple reinforcement learning.
+In \emph{Proceedings of the 2010 IEEE Congress on Evolutionary
+Computation}. \href{https://doi.org/10.1109/CEC.2010.5586191}{IEEE}.
+
+[10] Mnih, V., Kavukcuoglu, K., Silver, D., et al.\ (2015)
+\href{https://doi.org/10.1038/nature14236}{Human-level control through deep reinforcement learning}.
+\emph{Nature}, 518, pp.\ 529--533.
+
+[11] Ross, S., Gordon, G.\ \& Bagnell, D.\ (2011)
+\href{https://proceedings.mlr.press/v15/ross11a.html}{A reduction of imitation learning and structured prediction to no-regret online learning}.
+In \emph{Proceedings of the Fourteenth International Conference on Artificial Intelligence and Statistics}, pp.\ 627--635.
+
+[12] Silver, D.\ \& Veness, J.\ (2010)
+\href{https://proceedings.neurips.cc/paper_files/paper/2010/hash/edfbe1afcf9246bb0d40eb4d8027d90f-Abstract.html}{Monte-Carlo planning in large POMDPs}.
+In \emph{Advances in Neural Information Processing Systems 23}.
+
+[13] Small, M.\ (2023)
+\href{https://www.vectorunit.com/blog-posts/2023/8/21/ok-ok-we-made-the-bots-easier-amp-more}{OK, OK. We made the bots easier (+more!)}. Vector Unit.
+
+[14] Song, Y., Lin, H.C., Kaufmann, E., D\"urr, P.\ \&
+Scaramuzza, D.\ (2021)
+Autonomous overtaking in Gran Turismo Sport using curriculum
+reinforcement learning. In \emph{Proceedings of the 2021 IEEE
+International Conference on Robotics and Automation},
+pp.\ 9403--9409. \href{https://doi.org/10.1109/ICRA48506.2021.9561049}{IEEE}.
+
+[15] Sun, X., Zhou, M., Zhuang, Z., Yang, S., Betz, J.\ \&
+Mangharam, R.\ (2023)
+A benchmark comparison of imitation learning-based control policies
+for autonomous racing. In \emph{Proceedings of the 2023 IEEE
+Intelligent Vehicles Symposium}. \href{https://doi.org/10.1109/IV55152.2023.10186780}{IEEE}.
+
+[16] Trumpp, R., Hoornaert, D.\ \& Caccamo, M.\ (2023)
+Residual policy learning for vehicle control of autonomous racing cars.
+In \emph{Proceedings of the 2023 IEEE Intelligent Vehicles Symposium},
+\href{https://doi.org/10.1109/IV55152.2023.10186744}{IEEE}.
+
+[17] Watkins, C.J.C.H.\ \& Dayan, P.\ (1992)
+\href{https://doi.org/10.1007/BF00992698}{Q-learning}.
+\emph{Machine Learning}, 8, pp.\ 279--292.
+}
+
+\end{document}
